@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MANFLIX</title>
+  <meta name="description" content="MANFLIX – סרטים, סרטונים ושידורים חיים של Man Studio" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Heebo:wght@300;400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ============ LANDING / AUTH ============ -->
+  <section id="landing" class="screen hidden">
+    <div class="landing-bg"></div>
+    <header class="landing-top">
+      <div class="logo">MANFLIX</div>
+      <button class="btn btn-red btn-sm" data-go="login">כניסה</button>
+    </header>
+
+    <div class="landing-hero" id="landing-hero">
+      <h1>סרטים, סרטונים ושידורים חיים של Man Studio.</h1>
+      <p class="lead">כל התוכן במקום אחד. צפו בכל מקום, בכל זמן.</p>
+      <p>מוכנים לצפות? הצטרפו למנוי – זה לוקח פחות מדקה.</p>
+      <button class="btn btn-red btn-xl" data-go="signup">הצטרפו עכשיו &lsaquo;</button>
+    </div>
+
+    <!-- Signup -->
+    <form id="signup-form" class="auth-card hidden" autocomplete="on" novalidate>
+      <h2>יצירת מנוי</h2>
+      <label class="field">
+        <input type="text" name="username" required minlength="2" maxlength="30" placeholder=" " autocomplete="username" />
+        <span>שם משתמש</span>
+      </label>
+      <label class="field">
+        <input type="email" name="email" required placeholder=" " autocomplete="email" />
+        <span>אימייל</span>
+      </label>
+      <label class="field">
+        <input type="password" name="password" required minlength="6" placeholder=" " autocomplete="new-password" />
+        <span>סיסמה (6 תווים לפחות)</span>
+        <button type="button" class="eye" aria-label="הצגת הסיסמה" title="הצגת הסיסמה"><svg viewBox="0 0 24 24" width="22" height="22"><path class="eye-open" fill="currentColor" d="M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7Zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9Zm0-2.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path class="eye-slash" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 4l16 16"/></svg></button>
+      </label>
+      <label class="check">
+        <input type="checkbox" name="terms" required />
+        <span>קראתי ואני מסכים/ה <a href="#" data-open="terms">לתנאי השימוש</a> ול<a href="#" data-open="privacy">מדיניות הפרטיות</a> של MANFLIX</span>
+      </label>
+      <p class="form-error" role="alert"></p>
+      <button type="submit" class="btn btn-red btn-block">הרשמה וצפייה</button>
+      <p class="muted">כבר יש לך מנוי? <a href="#" data-go="login">התחבר/י</a></p>
+    </form>
+
+    <!-- Login -->
+    <form id="login-form" class="auth-card hidden" autocomplete="on" novalidate>
+      <h2>כניסה</h2>
+      <label class="field">
+        <input type="text" name="identifier" required placeholder=" " autocomplete="username" />
+        <span>שם משתמש או אימייל</span>
+      </label>
+      <label class="field">
+        <input type="password" name="password" required placeholder=" " autocomplete="current-password" />
+        <span>סיסמה</span>
+        <button type="button" class="eye" aria-label="הצגת הסיסמה" title="הצגת הסיסמה"><svg viewBox="0 0 24 24" width="22" height="22"><path class="eye-open" fill="currentColor" d="M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7Zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9Zm0-2.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path class="eye-slash" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 4l16 16"/></svg></button>
+      </label>
+      <p class="form-error" role="alert"></p>
+      <button type="submit" class="btn btn-red btn-block">כניסה</button>
+      <p class="muted">חדש/ה ב-MANFLIX? <a href="#" data-go="signup">הירשמו עכשיו</a></p>
+    </form>
+
+    <div id="confirm-card" class="auth-card hidden">
+      <h2>כמעט סיימנו ✉️</h2>
+      <p>שלחנו לך מייל אימות. לחצ/י על הקישור במייל ואז חזור/י לכאן להתחבר.</p>
+      <button class="btn btn-red btn-block" data-go="login">לכניסה</button>
+    </div>
+
+    <footer class="landing-footer">
+      <a href="#" data-open="terms">תנאי שימוש</a>
+      <a href="#" data-open="privacy">מדיניות פרטיות</a>
+      <span>© Man Studio</span>
+    </footer>
+  </section>
+
+  <!-- ============ BROWSE ============ -->
+  <section id="browse" class="screen hidden">
+    <nav id="nav">
+      <div class="nav-right">
+        <div class="logo logo-sm" data-tab="home">MANFLIX</div>
+        <ul class="nav-links">
+          <li data-tab="home" class="active">בית</li>
+          <li data-tab="movie">סרטים</li>
+          <li data-tab="video">סרטונים</li>
+          <li data-tab="live">שידורים חיים <span class="dot-live"></span></li>
+          <li data-tab="mylist">הרשימה שלי</li>
+        </ul>
+      </div>
+      <div class="nav-left">
+        <div class="search">
+          <button class="icon-btn" id="search-toggle" aria-label="חיפוש">
+            <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.38A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg>
+          </button>
+          <input type="search" id="search-input" placeholder="כותרים, קטגוריות..." />
+        </div>
+        <button class="btn btn-red btn-sm hidden" id="admin-btn">⚙ ניהול</button>
+        <div class="profile" id="profile">
+          <div class="avatar" id="avatar">M</div>
+          <div class="profile-menu">
+            <div class="pm-name" id="pm-name"></div>
+            <div class="pm-role" id="pm-role"></div>
+            <button id="logout-btn">התנתקות מ-MANFLIX</button>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <header id="hero" class="hero"></header>
+    <main id="rows"></main>
+    <footer class="browse-footer">
+      <a href="#" data-open="terms">תנאי שימוש</a>
+      <a href="#" data-open="privacy">מדיניות פרטיות</a>
+      <span>© Man Studio · MANFLIX</span>
+    </footer>
+  </section>
+
+  <!-- ============ ADMIN PANEL ============ -->
+  <section id="admin" class="screen hidden">
+    <nav class="admin-nav">
+      <div class="logo logo-sm">MANFLIX <small>ADMIN</small></div>
+      <button class="btn btn-ghost btn-sm" id="admin-back">← חזרה לצפייה</button>
+    </nav>
+    <div class="admin-wrap">
+      <div class="stats" id="stats"></div>
+
+      <form id="content-form" class="panel">
+        <h2 id="form-title">העלאת תוכן חדש</h2>
+        <input type="hidden" name="id" />
+        <div class="grid2">
+          <label>סוג
+            <select name="kind">
+              <option value="movie">🎬 סרט</option>
+              <option value="video">📹 סרטון</option>
+              <option value="live">🔴 שידור חי</option>
+            </select>
+          </label>
+          <label>כותרת<input name="title" required maxlength="120" /></label>
+          <label>קטגוריה<input name="category" placeholder="למשל: אקשן, קומדיה, ולוגים" list="cat-list" /></label>
+          <datalist id="cat-list"></datalist>
+          <label>שנה<input name="year" type="number" min="1900" max="2100" /></label>
+          <label>משך<input name="duration" placeholder="1:45 שעות / 12 דק'" /></label>
+          <label>דירוג גיל<input name="age_rating" placeholder="13+" maxlength="5" /></label>
+        </div>
+        <label>תיאור<textarea name="description" rows="3" maxlength="1000"></textarea></label>
+
+        <fieldset>
+          <legend>תמונת פוסטר / תמונה ממוזערת</legend>
+          <div class="grid2">
+            <label>העלאת תמונה<input type="file" name="thumb_file" accept="image/*" /></label>
+            <label>או קישור לתמונה<input name="thumbnail_url" type="url" placeholder="https://..." /></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>וידאו</legend>
+          <div class="grid2">
+            <label>העלאת קובץ וידאו<input type="file" name="video_file" accept="video/*" /></label>
+            <label>או קישור (YouTube / Twitch / mp4 / m3u8)<input name="video_url" type="url" placeholder="הדביקו קישור מיוטיוב – הכותרת והתמונה יתמלאו לבד" /></label>
+          </div>
+          <div id="yt-preview" class="yt-preview hidden"></div>
+          <p class="hint">לשידור חי: הדביקו קישור לשידור ב-YouTube Live, Twitch או HLS (m3u8). בתוכנית החינמית של Supabase קובץ וידאו מוגבל ל-50MB – לקבצים גדולים השתמשו בקישור.</p>
+        </fieldset>
+
+        <div class="toggles">
+          <label class="check"><input type="checkbox" name="featured" /><span>⭐ להציג בבאנר הראשי</span></label>
+          <label class="check"><input type="checkbox" name="is_live" /><span>🔴 משודר עכשיו (LIVE)</span></label>
+          <label class="check"><input type="checkbox" name="coming_soon" /><span>⏳ COMING SOON (בקרוב – עדיין לא ניתן לצפייה)</span></label>
+        </div>
+        <label id="release-wrap" class="hidden" style="max-width:260px">תאריך יציאה (לא חובה)<input type="date" name="release_date" /></label>
+
+        <div class="progress hidden" id="upload-progress"><div></div><span></span></div>
+        <p class="form-error" role="alert"></p>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-red">פרסום</button>
+          <button type="button" class="btn btn-ghost hidden" id="cancel-edit">ביטול עריכה</button>
+        </div>
+      </form>
+
+      <div class="panel">
+        <h2>כל התוכן</h2>
+        <div id="admin-list" class="admin-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DETAIL MODAL ============ -->
+  <div id="detail" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-box detail-box">
+      <button class="modal-close" data-close aria-label="סגירה">✕</button>
+      <div class="detail-top" id="detail-top"></div>
+      <div class="detail-body" id="detail-body"></div>
+    </div>
+  </div>
+
+  <!-- ============ PLAYER ============ -->
+  <div id="player" class="player hidden">
+    <button class="player-back" id="player-back">→ חזרה</button>
+    <div class="player-title" id="player-title"></div>
+    <div class="player-stage" id="player-stage"></div>
+    <a class="player-ext hidden" id="player-ext" target="_blank" rel="noopener">▶ לא נטען? פתחו ב-YouTube</a>
+  </div>
+
+  <!-- ============ LEGAL MODAL ============ -->
+  <div id="legal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-box legal-box">
+      <button class="modal-close" data-close aria-label="סגירה">✕</button>
+      <div id="legal-content"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <div id="loader" class="loader"><div class="logo">MANFLIX</div></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

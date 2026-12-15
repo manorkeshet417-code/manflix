@@ -1,0 +1,660 @@
+(function () {
+"use strict";
+if (!window.supabase || !window.MANFLIX_CONFIG) {
+  document.getElementById("loader").innerHTML =
+    '<div style="text-align:center;padding:20px"><div class="logo">MANFLIX</div><p style="margin-top:16px;color:#ccc">לא הצלחנו להתחבר לשרת. בדקו את חיבור האינטרנט ורעננו את הדף.</p></div>';
+  return;
+}
+const { SUPABASE_URL, SUPABASE_KEY } = window.MANFLIX_CONFIG;
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const state = { user: null, profile: null, content: [], myList: new Set(), tab: "home", query: "", channel: null };
+const KIND = { movie: "סרט", video: "סרטון", live: "שידור חי" };
+
+/* ---------------- helpers ---------------- */
+function toast(msg, err = false) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = "toast show" + (err ? " err" : "");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => (t.className = "toast"), 3200);
+}
+function show(id) {
+  ["landing", "browse", "admin"].forEach((s) => $("#" + s).classList.toggle("hidden", s !== id));
+  document.body.classList.toggle("browsing", id === "browse");
+  window.scrollTo(0, 0);
+}
+function authView(which) {
+  $("#landing-hero").classList.toggle("hidden", which !== "hero");
+  $("#signup-form").classList.toggle("hidden", which !== "signup");
+  $("#login-form").classList.toggle("hidden", which !== "login");
+  $("#confirm-card").classList.toggle("hidden", which !== "confirm");
+  $$(".form-error").forEach((e) => (e.textContent = ""));
+}
+function posterOf(c) {
+  if (c.thumbnail_url) return c.thumbnail_url;
+  const yt = c.video_url && ytInfo(c.video_url);
+  return yt ? ytThumb(yt.id) : null;
+}
+function thumbHTML(c) {
+  c = { ...c, thumbnail_url: posterOf(c) };
+  return c.thumbnail_url
+    ? `<img src="${esc(c.thumbnail_url)}" alt="${esc(c.title)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:this.alt}))">`
+    : `<div class="ph">${esc(c.title)}</div>`;
+}
+function liveNow(c) { return c.kind === "live" && c.is_live && !c.coming_soon; }
+function soon(c) { return !!c.coming_soon; }
+function fmtDate(d) { return d ? new Date(d + "T00:00:00").toLocaleDateString("he-IL", { day: "numeric", month: "long", year: "numeric" }) : ""; }
+function soonText(c) { return c.release_date ? `יוצא ב-${fmtDate(c.release_date)}` : "בקרוב ב-MANFLIX"; }
+function primaryBtn(c) {
+  if (soon(c)) {
+    const inList = state.myList.has(c.id);
+    return `<button class="btn btn-white" data-mylist="${c.id}" data-soon="1">${inList ? "✓ נשמר ברשימה שלי" : "🔔 הזכירו לי"}</button>`;
+  }
+  return `<button class="btn btn-white" data-play="${c.id}">▶ ${liveNow(c) ? "צפייה בשידור" : "הפעלה"}</button>`;
+}
+
+/* ---------------- auth ---------------- */
+async function loadProfile() {
+  const { data, error } = await sb.from("profiles").select("*").eq("id", state.user.id).maybeSingle();
+  if (error) console.error(error);
+  state.profile = data;
+}
+
+$("#signup-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, err = $(".form-error", f), btn = $("button[type=submit]", f);
+  const username = f.username.value.trim(), email = f.email.value.trim(), password = f.password.value;
+  err.textContent = "";
+  if (username.length < 2) return (err.textContent = "שם המשתמש חייב להכיל לפחות 2 תווים");
+  if (!/^\S+@\S+\.\S+$/.test(email)) return (err.textContent = "כתובת אימייל לא תקינה");
+  if (password.length < 6) return (err.textContent = "הסיסמה חייבת להכיל לפחות 6 תווים");
+  if (!f.terms.checked) return (err.textContent = "יש לאשר את תנאי השימוש ומדיניות הפרטיות כדי להירשם");
+  btn.disabled = true;
+  try {
+    const { data: free, error: e1 } = await sb.rpc("username_available", { name: username });
+    if (e1) throw e1;
+    if (!free) throw new Error("שם המשתמש הזה תפוס או שמור – בחרו שם אחר");
+    const { data, error } = await sb.auth.signUp({
+      email, password,
+      options: { data: { username, accepted_terms: true }, ...(location.protocol.startsWith("http") ? { emailRedirectTo: location.origin + location.pathname } : {}) },
+    });
+    if (error) throw error;
+    if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error("האימייל הזה כבר רשום. נסו להתחבר.");
+    if (!data.session) authView("confirm");
+    f.reset(); resetEyes(f);
+  } catch (ex) {
+    err.textContent = translateErr(ex.message);
+  } finally { btn.disabled = false; }
+});
+
+$("#login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, err = $(".form-error", f), btn = $("button[type=submit]", f);
+  const identifier = f.identifier.value.trim(), password = f.password.value;
+  err.textContent = "";
+  if (!identifier || !password) return (err.textContent = "יש למלא שם משתמש/אימייל וסיסמה");
+  btn.disabled = true;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY },
+      body: JSON.stringify({ identifier, password }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || "login_failed");
+    const { error } = await sb.auth.setSession({ access_token: body.access_token, refresh_token: body.refresh_token });
+    if (error) throw error;
+    f.reset(); resetEyes(f);
+  } catch (ex) {
+    err.textContent = translateErr(ex.message);
+  } finally { btn.disabled = false; }
+});
+
+function resetEyes(f) { $$(".eye", f).forEach((b) => { b.classList.remove("on"); b.parentElement.querySelector("input").type = "password"; }); }
+
+function translateErr(m = "") {
+  const s = m.toLowerCase();
+  if (s.includes("invalid_credentials") || s.includes("invalid login")) return "שם משתמש/אימייל או סיסמה שגויים";
+  if (s.includes("email_not_confirmed") || s.includes("not confirmed")) return "צריך לאמת את האימייל לפני הכניסה – בדקו את תיבת הדואר";
+  if (s.includes("already registered")) return "האימייל הזה כבר רשום. נסו להתחבר.";
+  if (s.includes("sending confirmation") || s.includes("email rate")) return "השרת לא הצליח לשלוח מייל אימות (מגבלת מיילים). נסו שוב מאוחר יותר.";
+  if (s.includes("rate limit") || s.includes("security purposes")) return "יותר מדי ניסיונות. נסו שוב בעוד דקה.";
+  if (s.includes("database error")) return "שם המשתמש תפוס או לא תקין";
+  if (s.includes("password")) return "הסיסמה חלשה מדי – נסו סיסמה ארוכה יותר";
+  return m || "משהו השתבש, נסו שוב";
+}
+
+$("#logout-btn").addEventListener("click", () => sb.auth.signOut());
+
+/* ---------------- data ---------------- */
+async function loadContent() {
+  const { data, error } = await sb.from("content").select("*").order("created_at", { ascending: false });
+  if (error) { toast("שגיאה בטעינת התוכן", true); console.error(error); return; }
+  state.content = data;
+  const { data: list } = await sb.from("my_list").select("content_id");
+  state.myList = new Set((list || []).map((r) => r.content_id));
+}
+function subscribeRealtime() {
+  if (state.channel) return;
+  state.channel = sb.channel("content-changes")
+    .on("postgres_changes", { event: "*", schema: "public", table: "content" }, async () => {
+      await loadContent();
+      if (!$("#browse").classList.contains("hidden")) renderBrowse();
+      if (!$("#admin").classList.contains("hidden")) renderAdmin();
+    })
+    .subscribe();
+}
+
+/* ---------------- browse ---------------- */
+function filtered() {
+  let list = state.content;
+  if (state.tab === "mylist") list = list.filter((c) => state.myList.has(c.id));
+  else if (state.tab !== "home") list = list.filter((c) => c.kind === state.tab);
+  if (state.query) {
+    const q = state.query.toLowerCase();
+    list = list.filter((c) => [c.title, c.description, c.category].some((v) => (v || "").toLowerCase().includes(q)));
+  }
+  return list;
+}
+
+function renderBrowse() {
+  const p = state.profile;
+  $("#avatar").textContent = (p?.username || "M").trim()[0].toUpperCase();
+  $("#pm-name").textContent = p?.username || "";
+  $("#pm-role").textContent = p?.is_admin ? "👑 מנהל/ת MANFLIX" : "מנוי/ה פעיל/ה";
+  $("#admin-btn").classList.toggle("hidden", !p?.is_admin);
+  $("#nav").classList.toggle("has-live", state.content.some(liveNow));
+  $$(".nav-links li").forEach((li) => li.classList.toggle("active", li.dataset.tab === state.tab));
+
+  const list = filtered();
+  const rows = $("#rows");
+  rows.innerHTML = "";
+
+  // hero
+  const live = list.find(liveNow);
+  const hero = live || list.find((c) => c.featured) || list[0];
+  renderHero(hero);
+
+  if (!list.length) {
+    rows.innerHTML = `<div class="empty-state">${
+      state.query ? `<h2>לא נמצאו תוצאות ל"${esc(state.query)}"</h2>`
+      : state.tab === "mylist" ? `<h2>הרשימה שלך ריקה</h2><p>לחצו על ＋ בכל כותר כדי להוסיף אותו לכאן.</p>`
+      : `<h2>עוד אין כאן תוכן</h2><p>${p?.is_admin ? "לחצו על ⚙ ניהול כדי להעלות את הסרט, הסרטון או השידור הראשון." : "Man Studio מכינים תוכן חדש – חזרו בקרוב!"}</p>`
+    }</div>`;
+    return;
+  }
+
+  if (state.query || state.tab === "mylist") {
+    addRow(rows, state.query ? `תוצאות חיפוש` : "הרשימה שלי", list);
+    return;
+  }
+
+  const lives = list.filter(liveNow);
+  if (lives.length) addRow(rows, "🔴 משודר עכשיו", lives);
+  const upcoming = list.filter(soon).sort((a, b) => (a.release_date || "9999").localeCompare(b.release_date || "9999"));
+  if (upcoming.length) addRow(rows, "⏳ בקרוב ב-MANFLIX", upcoming);
+  const avail = list.filter((c) => !soon(c));
+  if (state.tab === "home") {
+    const top = [...avail].sort((a, b) => b.views - a.views).slice(0, 10);
+    if (top.length >= 3) addRow(rows, "10 המובילים ב-MANFLIX היום", top, true);
+    addRow(rows, "חדש ב-MANFLIX", avail.slice(0, 20));
+    const movies = avail.filter((c) => c.kind === "movie"), vids = avail.filter((c) => c.kind === "video");
+    if (movies.length) addRow(rows, "סרטים", movies);
+    if (vids.length) addRow(rows, "סרטונים", vids);
+    const pastLive = avail.filter((c) => c.kind === "live" && !c.is_live);
+    if (pastLive.length) addRow(rows, "שידורים קודמים", pastLive);
+  }
+  const cats = {};
+  avail.forEach((c) => { const k = (c.category || "כללי").trim(); (cats[k] ||= []).push(c); });
+  Object.entries(cats).forEach(([cat, items]) => {
+    if (state.tab !== "home" || Object.keys(cats).length > 1) addRow(rows, cat, items);
+  });
+  if (state.tab !== "home" && !rows.children.length) addRow(rows, KIND[state.tab], avail);
+}
+
+function renderHero(c) {
+  const h = $("#hero");
+  if (!c) {
+    h.className = "hero empty";
+    h.style.backgroundImage = "";
+    h.innerHTML = `<div class="hero-content"><div class="hero-badge"><b>M</b> MAN STUDIO</div><h1>ברוכים הבאים ל-MANFLIX</h1><p>הבית של כל הסרטים, הסרטונים והשידורים החיים של Man Studio.</p></div>`;
+    return;
+  }
+  h.className = "hero";
+  h.style.backgroundImage = posterOf(c) ? `url("${encodeURI(posterOf(c))}")` : "radial-gradient(ellipse at 70% 30%, rgba(229,9,20,.45), transparent 60%), #000";
+  h.innerHTML = `<div class="hero-content">
+    <div class="hero-badge"><b>M</b> ${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : esc(KIND[c.kind]).toUpperCase()}</div>
+    <h1>${esc(c.title)}</h1>${soon(c) ? `<div class="soon-date">${esc(soonText(c))}</div>` : ""}
+    <p>${esc(c.description)}</p>
+    <div class="hero-actions">
+      ${primaryBtn(c)}
+      <button class="btn btn-gray" data-info="${c.id}">ⓘ מידע נוסף</button>
+    </div></div>`;
+}
+
+function addRow(parent, title, items, top10 = false) {
+  if (!items.length) return;
+  const row = document.createElement("section");
+  row.className = "row" + (top10 ? " top10" : "");
+  row.innerHTML = `<h3>${esc(title)}</h3><div class="row-wrap">
+    <button class="row-arrow prev" aria-label="הקודם">‹</button>
+    <div class="row-track"></div>
+    <button class="row-arrow next" aria-label="הבא">›</button></div>`;
+  const track = $(".row-track", row);
+  items.forEach((c, i) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.dataset.info = c.id;
+    card.innerHTML = top10
+      ? `<div class="num">${i + 1}</div><div class="poster">${thumbHTML(c)}</div>`
+      : `${thumbHTML(c)}<span class="card-logo">M</span>${liveNow(c) ? '<span class="badge-live">LIVE</span>' : ""}${soon(c) ? '<span class="badge-soon">COMING SOON</span>' : ""}
+         <div class="card-info"><b>${esc(c.title)}</b>${soon(c) ? `<small>${esc(soonText(c))}</small>` : `<small>${esc(KIND[c.kind])}</small> ${c.duration ? "· " + esc(c.duration) : ""}`}</div>`;
+    track.appendChild(card);
+  });
+  const step = () => track.clientWidth * 0.85;
+  $(".prev", row).onclick = () => track.scrollBy({ left: step() });
+  $(".next", row).onclick = () => track.scrollBy({ left: -step() });
+  parent.appendChild(row);
+}
+
+/* ---------------- detail modal ---------------- */
+function openDetail(id) {
+  const c = state.content.find((x) => x.id === id);
+  if (!c) return;
+  const inList = state.myList.has(c.id);
+  const top = $("#detail-top");
+  top.style.backgroundImage = posterOf(c) ? `url("${encodeURI(posterOf(c))}")` : "radial-gradient(ellipse at 70% 30%, rgba(229,9,20,.45), transparent 60%)";
+  top.innerHTML = `<div><h2>${esc(c.title)}</h2><div class="detail-actions">
+      ${primaryBtn(c)}
+      ${soon(c) ? "" : `<button class="round" data-mylist="${c.id}" title="${inList ? "הסרה מהרשימה שלי" : "הוספה לרשימה שלי"}">${inList ? "✓" : "＋"}</button>`}
+    </div></div>`;
+  $("#detail-body").innerHTML = `<div>
+      ${soon(c) ? `<div class="soon-date">⏳ ${esc(soonText(c))}</div>` : ""}<div class="meta">${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : '<span class="match">חדש</span>'}
+        ${c.year ? `<span>${esc(c.year)}</span>` : ""}${c.age_rating ? `<span class="age">${esc(c.age_rating)}</span>` : ""}
+        ${c.duration ? `<span>${esc(c.duration)}</span>` : ""}<span class="hd">HD</span></div>
+      <p>${esc(c.description) || "אין תיאור."}</p></div>
+    <div class="side-info">
+      <div>סוג: <span>${esc(KIND[c.kind])}</span></div>
+      <div>קטגוריה: <span>${esc(c.category || "כללי")}</span></div>
+      <div>הפקה: <span>Man Studio</span></div>
+      <div>צפיות: <span>${c.views.toLocaleString("he-IL")}</span></div></div>`;
+  $("#detail").classList.remove("hidden");
+}
+
+async function toggleMyList(id, btn) {
+  const has = state.myList.has(id);
+  const q = has ? sb.from("my_list").delete().eq("content_id", id) : sb.from("my_list").insert({ content_id: id });
+  const { error } = await q;
+  if (error) return toast("לא הצלחנו לעדכן את הרשימה", true);
+  has ? state.myList.delete(id) : state.myList.add(id);
+  if (btn) btn.textContent = btn.dataset.soon ? (has ? "🔔 הזכירו לי" : "✓ נשמר ברשימה שלי") : has ? "＋" : "✓";
+  toast(has ? "הוסר מהרשימה שלי" : btn?.dataset.soon ? "🔔 נשמר! תמצאו אותו ב'הרשימה שלי' כשייצא" : "נוסף לרשימה שלי");
+  if (state.tab === "mylist") renderBrowse();
+}
+
+/* ---------------- player ---------------- */
+// Returns { id, start, live } for any YouTube link, or null
+function ytInfo(url) {
+  try {
+    const u = new URL(String(url).trim());
+    const host = u.hostname.replace(/^(www|m|music)\./, "");
+    let id = null, live = false;
+    if (host === "youtu.be") id = u.pathname.split("/")[1];
+    else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      id = u.searchParams.get("v");
+      const m = u.pathname.match(/^\/(live|shorts|embed|v)\/([^/?#]+)/);
+      if (m) { id = m[2]; live = m[1] === "live"; }
+    }
+    if (!id || !/^[\w-]{6,20}$/.test(id)) return null;
+    const t = u.searchParams.get("t") || u.searchParams.get("start") || "";
+    const mm = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+    const start = mm ? (+(mm[1] || 0)) * 3600 + (+(mm[2] || 0)) * 60 + (+(mm[3] || 0)) : 0;
+    return { id, start, live };
+  } catch { return null; }
+}
+const ytThumb = (id, q = "hqdefault") => `https://i.ytimg.com/vi/${id}/${q}.jpg`;
+
+function parseSource(url) {
+  try {
+    const yt = ytInfo(url);
+    if (yt) {
+      const q = new URLSearchParams({ autoplay: "1", rel: "0", modestbranding: "1", playsinline: "1" });
+      if (yt.start) q.set("start", yt.start);
+      if (location.protocol.startsWith("http")) q.set("origin", location.origin);
+      return { type: "iframe", yt: yt.id, src: `https://www.youtube.com/embed/${yt.id}?${q}` };
+    }
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\.|^m\./, "");
+    if (host.endsWith("twitch.tv")) {
+      const ch = u.pathname.split("/").filter(Boolean)[0];
+      return { type: "iframe", src: `https://player.twitch.tv/?channel=${encodeURIComponent(ch)}&parent=${location.hostname || "localhost"}&autoplay=true` };
+    }
+    if (host.endsWith("vimeo.com")) {
+      const id = u.pathname.split("/").filter(Boolean).pop();
+      return { type: "iframe", src: `https://player.vimeo.com/video/${id}?autoplay=1` };
+    }
+    if (/\.m3u8($|\?)/i.test(u.pathname + u.search)) return { type: "hls", src: url };
+    return { type: "video", src: url };
+  } catch { return null; }
+}
+
+async function play(id) {
+  const c = state.content.find((x) => x.id === id);
+  if (!c) return;
+  if (soon(c)) return toast(`⏳ ${soonText(c)} – עדיין לא ניתן לצפות`);
+  $("#detail").classList.add("hidden");
+  const stage = $("#player-stage");
+  stage.innerHTML = `<p class="player-msg">טוען...</p>`;
+  $("#player-title").textContent = c.title;
+  $("#player").classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+  sb.rpc("add_view", { cid: c.id });
+
+  let src = null;
+  if (c.video_path) {
+    const { data, error } = await sb.storage.from("videos").createSignedUrl(c.video_path, 60 * 60 * 6);
+    if (error) { stage.innerHTML = `<p class="player-msg">לא ניתן לטעון את הווידאו.</p>`; return; }
+    src = { type: "video", src: data.signedUrl };
+  } else if (c.video_url) src = parseSource(c.video_url);
+
+  if (!src) { stage.innerHTML = `<p class="player-msg">${c.kind === "live" ? "השידור עוד לא התחיל – חזרו בקרוב!" : "לכותר הזה עוד אין וידאו."}</p>`; return; }
+
+  const ext = $("#player-ext");
+  ext.classList.toggle("hidden", !src.yt);
+  if (src.yt) ext.href = `https://www.youtube.com/watch?v=${src.yt}`;
+  if (src.type === "iframe") {
+    stage.innerHTML = `<iframe src="${esc(src.src)}" title="${esc(c.title)}" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>`;
+  } else {
+    stage.innerHTML = `<video controls autoplay playsinline></video>`;
+    const v = $("video", stage);
+    if (src.type === "hls" && !v.canPlayType("application/vnd.apple.mpegurl")) {
+      await loadScript("https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js");
+      const hls = new window.Hls();
+      hls.loadSource(src.src); hls.attachMedia(v);
+      play._hls = hls;
+    } else v.src = src.src;
+  }
+}
+function closePlayer() {
+  $("#player").classList.add("hidden");
+  $("#player-ext").classList.add("hidden");
+  $("#player-stage").innerHTML = "";
+  if (play._hls) { play._hls.destroy(); play._hls = null; }
+  document.body.style.overflow = "";
+}
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    if ([...document.scripts].some((s) => s.src === src)) return res();
+    const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s);
+  });
+}
+$("#player-back").onclick = closePlayer;
+
+/* ---------------- admin ---------------- */
+async function renderAdmin() {
+  const list = state.content;
+  const { count: users } = await sb.from("profiles").select("*", { count: "exact", head: true });
+  const views = list.reduce((s, c) => s + (c.views || 0), 0);
+  $("#stats").innerHTML = [
+    ["מנויים רשומים", users ?? "–", "red"], ["סרטים", list.filter((c) => c.kind === "movie").length],
+    ["סרטונים", list.filter((c) => c.kind === "video").length], ["שידורים חיים", list.filter((c) => c.kind === "live").length],
+    ["סה״כ צפיות", views.toLocaleString("he-IL")],
+  ].map(([l, v, cls]) => `<div class="stat ${cls || ""}"><b>${v}</b><span>${l}</span></div>`).join("");
+
+  $("#cat-list").innerHTML = [...new Set(list.map((c) => c.category).filter(Boolean))].map((c) => `<option value="${esc(c)}">`).join("");
+  $("#admin-list").innerHTML = list.length ? list.map((c) => `
+    <div class="admin-item">
+      <div class="thumb" style="${posterOf(c) ? `background-image:url('${encodeURI(posterOf(c))}')` : ""}">${posterOf(c) ? "" : "🎞"}</div>
+      <div><h4>${esc(c.title)} ${liveNow(c) ? '<span class="badge-live" style="position:static;display:inline-flex">LIVE</span>' : ""}</h4>
+        <p>${esc(KIND[c.kind])} · ${esc(c.category || "כללי")} · ${c.views} צפיות ${c.featured ? "· ⭐ באנר" : ""} ${soon(c) ? `· ⏳ COMING SOON${c.release_date ? " (" + esc(fmtDate(c.release_date)) + ")" : ""}` : ""} ${c.video_path ? "· 📁 קובץ" : c.video_url && ytInfo(c.video_url) ? "· ▶ YouTube" : c.video_url ? "· 🔗 קישור" : "· ⚠ אין וידאו"}</p></div>
+      <div class="acts">
+        ${c.kind === "live" ? `<button data-act="live" data-id="${c.id}" class="${c.is_live ? "on" : ""}">${c.is_live ? "⏹ סיום שידור" : "🔴 התחלת שידור"}</button>` : ""}
+        <button data-act="soon" data-id="${c.id}" class="${soon(c) ? "on" : ""}">${soon(c) ? "🚀 שחרור לצפייה" : "⏳ COMING SOON"}</button>
+        <button data-act="feat" data-id="${c.id}">${c.featured ? "הסרה מבאנר" : "⭐ לבאנר"}</button>
+        <button data-act="edit" data-id="${c.id}">✏ עריכה</button>
+        <button data-act="del" data-id="${c.id}" class="del">🗑 מחיקה</button>
+      </div></div>`).join("") : `<p class="hint">עדיין לא הועלה תוכן.</p>`;
+}
+
+$("#admin-list").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const c = state.content.find((x) => x.id === b.dataset.id);
+  if (!c) return;
+  if (b.dataset.act === "edit") return fillForm(c);
+  if (b.dataset.act === "del") {
+    if (!confirm(`למחוק את "${c.title}" לצמיתות?`)) return;
+    const { error } = await sb.from("content").delete().eq("id", c.id);
+    if (error) return toast("המחיקה נכשלה", true);
+    if (c.video_path) sb.storage.from("videos").remove([c.video_path]);
+    const poster = posterPath(c.thumbnail_url);
+    if (poster) sb.storage.from("posters").remove([poster]);
+    toast("נמחק");
+  } else {
+    const act = b.dataset.act;
+    const patch = act === "live" ? { is_live: !c.is_live } : act === "soon" ? { coming_soon: !c.coming_soon } : { featured: !c.featured };
+    const { error } = await sb.from("content").update(patch).eq("id", c.id);
+    if (error) return toast("העדכון נכשל", true);
+    toast(act === "live" ? (patch.is_live ? "🔴 השידור באוויר!" : "השידור הסתיים") : act === "soon" ? (patch.coming_soon ? "⏳ סומן כ-COMING SOON" : "🚀 שוחרר לצפייה!") : "עודכן");
+  }
+  await loadContent(); renderAdmin();
+});
+
+function posterPath(url) {
+  const marker = "/storage/v1/object/public/posters/";
+  return url && url.includes(marker) ? decodeURIComponent(url.split(marker)[1]) : null;
+}
+
+function fillForm(c) {
+  const f = $("#content-form");
+  f.reset();
+  ["id", "title", "description", "kind", "category", "year", "duration", "age_rating", "thumbnail_url", "video_url", "release_date"].forEach((k) => (f[k].value = c[k] ?? ""));
+  f.featured.checked = c.featured; f.is_live.checked = c.is_live; f.coming_soon.checked = c.coming_soon;
+  $("#release-wrap").classList.toggle("hidden", !c.coming_soon);
+  $("#form-title").textContent = `עריכה: ${c.title}`;
+  $("#cancel-edit").classList.remove("hidden");
+  $("button[type=submit]", f).textContent = "שמירת שינויים";
+  f.scrollIntoView({ behavior: "smooth" });
+}
+function resetForm() {
+  const f = $("#content-form");
+  f.reset(); f.id.value = ""; $("#release-wrap").classList.add("hidden"); $("#yt-preview").classList.add("hidden");
+  $("#form-title").textContent = "העלאת תוכן חדש";
+  $("#cancel-edit").classList.add("hidden");
+  $("button[type=submit]", f).textContent = "פרסום";
+  $(".form-error", f).textContent = "";
+}
+$("#cancel-edit").onclick = resetForm;
+
+// YouTube auto-import: paste a link -> title, poster, kind filled in
+function bestYtThumb(id) {
+  return new Promise((res) => {
+    const img = new Image();
+    img.onload = () => res(img.naturalWidth > 120 ? ytThumb(id, "maxresdefault") : ytThumb(id));
+    img.onerror = () => res(ytThumb(id));
+    img.src = ytThumb(id, "maxresdefault");
+  });
+}
+let ytReq = 0;
+async function onVideoUrl() {
+  const f = $("#content-form"), box = $("#yt-preview");
+  const yt = ytInfo(f.video_url.value);
+  if (!yt) { box.classList.add("hidden"); return; }
+  const my = ++ytReq;
+  box.classList.remove("hidden");
+  box.innerHTML = `<img src="${ytThumb(yt.id)}" alt=""><div><span class="yt-tag">YouTube</span><b>טוען פרטים מיוטיוב...</b></div>`;
+  let meta = null;
+  try {
+    const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/watch?v=" + yt.id)}`);
+    if (r.ok) meta = await r.json();
+  } catch {}
+  const thumb = await bestYtThumb(yt.id);
+  if (my !== ytReq) return;
+  if (!f.title.value.trim() && meta?.title) f.title.value = meta.title.slice(0, 120);
+  if (!f.thumbnail_url.value.trim() && !f.thumb_file.files.length) f.thumbnail_url.value = thumb;
+  if (yt.live) { f.kind.value = "live"; f.is_live.checked = true; }
+  box.innerHTML = `<img src="${esc(thumb)}" alt=""><div><span class="yt-tag">YouTube</span>
+    <b>${esc(meta?.title || "סרטון YouTube")}</b>
+    <small>${meta ? `ערוץ: ${esc(meta.author_name)} · ` : ""}${meta ? "הכותרת והתמונה מולאו אוטומטית" : "לא הצלחנו לקרוא את הפרטים – ייתכן שהסרטון פרטי או שהטמעה חסומה בו"}</small></div>`;
+}
+$("#content-form").video_url.addEventListener("input", () => { clearTimeout(onVideoUrl._t); onVideoUrl._t = setTimeout(onVideoUrl, 350); });
+$("#content-form").coming_soon.addEventListener("change", (e) => $("#release-wrap").classList.toggle("hidden", !e.target.checked));
+
+function uploadWithProgress(bucket, path, file, onProgress) {
+  return new Promise(async (resolve, reject) => {
+    const { data: { session } } = await sb.auth.getSession();
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${SUPABASE_URL}/storage/v1/object/${bucket}/${path}`);
+    xhr.setRequestHeader("Authorization", `Bearer ${session.access_token}`);
+    xhr.setRequestHeader("apikey", SUPABASE_KEY);
+    xhr.setRequestHeader("x-upsert", "true");
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(xhr.responseText || "upload failed")));
+    xhr.onerror = () => reject(new Error("network error"));
+    xhr.send(file);
+  });
+}
+const safeName = (n) => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${(n.split(".").pop() || "bin").replace(/[^a-z0-9]/gi, "").toLowerCase()}`;
+
+$("#content-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, err = $(".form-error", f), btn = $("button[type=submit]", f);
+  const prog = $("#upload-progress"), bar = $("div", prog), lbl = $("span", prog);
+  err.textContent = "";
+  const title = f.title.value.trim();
+  if (!title) return (err.textContent = "חובה להזין כותרת");
+  const videoFile = f.video_file.files[0], thumbFile = f.thumb_file.files[0];
+  if (videoFile && videoFile.size > 50 * 1024 * 1024) return (err.textContent = "קובץ הווידאו גדול מ-50MB. העלו קובץ קטן יותר או השתמשו בקישור.");
+  if (f.video_url.value && !parseSource(f.video_url.value)) return (err.textContent = "קישור הווידאו לא תקין");
+
+  const editing = f.id.value ? state.content.find((c) => c.id === f.id.value) : null;
+  const row = {
+    title, description: f.description.value.trim(), kind: f.kind.value, category: f.category.value.trim() || "כללי",
+    year: f.year.value ? +f.year.value : null, duration: f.duration.value.trim() || null, age_rating: f.age_rating.value.trim(),
+    thumbnail_url: f.thumbnail_url.value.trim() || null, video_url: f.video_url.value.trim() || null,
+    featured: f.featured.checked, is_live: f.kind.value === "live" && f.is_live.checked && !f.coming_soon.checked,
+    coming_soon: f.coming_soon.checked, release_date: f.coming_soon.checked && f.release_date.value ? f.release_date.value : null,
+    video_path: editing?.video_path ?? null,
+  };
+  if (row.video_url && !videoFile) row.video_path = null;
+
+  btn.disabled = true;
+  try {
+    if (thumbFile) {
+      const p = `${state.user.id}/${safeName(thumbFile.name)}`;
+      const { error } = await sb.storage.from("posters").upload(p, thumbFile, { upsert: true, contentType: thumbFile.type });
+      if (error) throw error;
+      row.thumbnail_url = sb.storage.from("posters").getPublicUrl(p).data.publicUrl;
+    }
+    if (videoFile) {
+      const p = `${state.user.id}/${safeName(videoFile.name)}`;
+      prog.classList.remove("hidden");
+      await uploadWithProgress("videos", p, videoFile, (r) => { bar.style.width = `${Math.round(r * 100)}%`; lbl.textContent = `מעלה וידאו... ${Math.round(r * 100)}%`; });
+      row.video_path = p; row.video_url = null;
+    }
+    if (editing && editing.video_path && editing.video_path !== row.video_path) sb.storage.from("videos").remove([editing.video_path]);
+    const { error } = editing
+      ? await sb.from("content").update(row).eq("id", editing.id)
+      : await sb.from("content").insert({ ...row, created_by: state.user.id });
+    if (error) throw error;
+    toast(editing ? "השינויים נשמרו ✓" : "פורסם ב-MANFLIX ✓");
+    resetForm();
+    await loadContent(); renderAdmin();
+  } catch (ex) {
+    console.error(ex);
+    err.textContent = "השמירה נכשלה: " + (ex.message || ex);
+  } finally {
+    btn.disabled = false;
+    prog.classList.add("hidden"); bar.style.width = "0";
+  }
+});
+
+$("#admin-btn").onclick = () => { if (state.profile?.is_admin) { show("admin"); renderAdmin(); } };
+$("#admin-back").onclick = () => { show("browse"); renderBrowse(); };
+
+/* ---------------- legal ---------------- */
+const LEGAL = {
+  terms: `<h2>תנאי שימוש – MANFLIX</h2><p class="upd">עודכן לאחרונה: דצמבר 2026</p>
+    <h3>1. כללי</h3><p>MANFLIX הוא שירות צפייה של Man Studio. ההרשמה והשימוש באתר מהווים הסכמה לתנאים אלה.</p>
+    <h3>2. המנוי</h3><ul><li>כדי לצפות בתוכן יש ליצור מנוי עם שם משתמש, אימייל וסיסמה.</li><li>המנוי אישי – אין להעביר או לשתף אותו.</li><li>את/ה אחראי/ת לשמירה על סודיות הסיסמה.</li></ul>
+    <h3>3. כללי התנהגות</h3><ul><li>אסור להוריד, להעתיק, להקליט או להפיץ מחדש תוכן מהאתר.</li><li>אסור לבחור שם משתמש פוגעני או להתחזות לאחרים (כולל ל-Man Studio).</li><li>אסור לנסות לפרוץ, לעקוף הגבלות או לפגוע בפעילות האתר.</li></ul>
+    <h3>4. זכויות יוצרים</h3><p>כל התכנים באתר שייכים ל-Man Studio או מוצגים ברשות, ומוגנים בזכויות יוצרים.</p>
+    <h3>5. הפסקת שירות</h3><p>Man Studio רשאית לחסום או למחוק מנוי שמפר את הכללים, ולשנות או להפסיק את השירות בכל עת.</p>
+    <h3>6. אחריות</h3><p>השירות ניתן כפי שהוא (AS IS), ללא התחייבות לזמינות רציפה.</p>`,
+  privacy: `<h2>מדיניות פרטיות – MANFLIX</h2><p class="upd">עודכן לאחרונה: דצמבר 2026</p>
+    <h3>איזה מידע אנחנו שומרים</h3><ul><li>שם משתמש וכתובת אימייל שהזנת בהרשמה.</li><li>סיסמה – נשמרת מוצפנת בלבד ואיננו יכולים לראות אותה.</li><li>"הרשימה שלי" ומונה צפיות כללי לכל כותר.</li></ul>
+    <h3>למה</h3><p>כדי לנהל את המנוי, לאפשר כניסה, ולהציג לך את התוכן והרשימה שלך.</p>
+    <h3>שיתוף מידע</h3><p>איננו מוכרים או משתפים את המידע שלך עם צד שלישי. המידע מאוחסן אצל ספק התשתית Supabase.</p>
+    <h3>מחיקת מידע</h3><p>ניתן לבקש מ-Man Studio למחוק את המנוי וכל המידע הקשור אליו בכל עת.</p>
+    <h3>עוגיות</h3><p>האתר שומר בדפדפן רק את נתוני ההתחברות שלך כדי שלא תצטרך/י להתחבר כל פעם.</p>`,
+};
+
+/* ---------------- global events ---------------- */
+document.addEventListener("click", (e) => {
+  const eye = e.target.closest(".eye");
+  if (eye) {
+    const inp = eye.parentElement.querySelector("input");
+    const showIt = inp.type === "password";
+    inp.type = showIt ? "text" : "password";
+    inp.classList.add("pw");
+    eye.classList.toggle("on", showIt);
+    eye.title = eye.ariaLabel = showIt ? "הסתרת הסיסמה" : "הצגת הסיסמה";
+    inp.focus();
+    return;
+  }
+  const go = e.target.closest("[data-go]");
+  if (go) { e.preventDefault(); authView(go.dataset.go); return; }
+  const open = e.target.closest("[data-open]");
+  if (open) { e.preventDefault(); $("#legal-content").innerHTML = LEGAL[open.dataset.open]; $("#legal").classList.remove("hidden"); return; }
+  const pl = e.target.closest("[data-play]");
+  if (pl) { play(pl.dataset.play); return; }
+  const ml = e.target.closest("[data-mylist]");
+  if (ml) { toggleMyList(ml.dataset.mylist, ml); return; }
+  const info = e.target.closest("[data-info]");
+  if (info) { openDetail(info.dataset.info); return; }
+  if (e.target.closest("[data-close]") || e.target.classList.contains("modal")) { e.target.closest(".modal").classList.add("hidden"); return; }
+  const tab = e.target.closest("[data-tab]");
+  if (tab) { state.tab = tab.dataset.tab; renderBrowse(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  if (e.target.closest("#avatar")) $("#profile").classList.toggle("open");
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("#player").classList.contains("hidden")) return closePlayer();
+  $$(".modal").forEach((m) => m.classList.add("hidden"));
+});
+window.addEventListener("scroll", () => $("#nav").classList.toggle("solid", scrollY > 60));
+$("#search-toggle").onclick = () => { $(".search").classList.toggle("open"); $("#search-input").focus(); };
+$("#search-input").addEventListener("input", (e) => { state.query = e.target.value.trim(); renderBrowse(); });
+
+/* ---------------- boot ---------------- */
+async function onSession(session) {
+  if (!session) {
+    state.user = state.profile = null;
+    if (state.channel) { sb.removeChannel(state.channel); state.channel = null; }
+    show("landing"); authView("hero");
+    return;
+  }
+  state.user = session.user;
+  await loadProfile();
+  await loadContent();
+  subscribeRealtime();
+  show("browse"); renderBrowse();
+  if (state.profile?.is_admin) toast(`👑 ברוך הבא, ${state.profile.username} – מצב מנהל פעיל`);
+}
+
+let lastUid;
+sb.auth.onAuthStateChange((event, session) => {
+  const uid = session?.user?.id || null;
+  if (event === "TOKEN_REFRESHED" || (uid === lastUid && event !== "INITIAL_SESSION")) return;
+  lastUid = uid;
+  setTimeout(async () => {
+    try { await onSession(session); } catch (ex) { console.error(ex); toast("שגיאה בטעינה", true); }
+    $("#loader").classList.add("done");
+  }, 0);
+});
+})();
