@@ -2,7 +2,7 @@
 "use strict";
 if (!window.supabase || !window.MANFLIX_CONFIG) {
   document.getElementById("loader").innerHTML =
-    '<div style="text-align:center;padding:20px"><div class="logo">MANFLIX</div><p style="margin-top:16px;color:#ccc">We couldn\'t reach the server. Check your internet connection and refresh the page.</p></div>';
+    '<div style="text-align:center;padding:20px"><div class="logo">MANFLIX</div><p style="margin-top:16px;color:#ccc">' + (window.I18N ? I18N.t("We couldn't reach the server. Check your internet connection and refresh the page.") : "We couldn't reach the server. Check your internet connection and refresh the page.") + '</p></div>';
   return;
 }
 const { SUPABASE_URL, SUPABASE_KEY } = window.MANFLIX_CONFIG;
@@ -13,6 +13,11 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 
 const state = { user: null, profile: null, content: [], myList: new Set(), tab: "home", query: "", channel: null };
 const KIND = { movie: "Movie", video: "Video", live: "Live stream" };
+const t = (s, v) => (window.I18N ? window.I18N.t(s, v) : s);
+const kindName = (k) => t(KIND[k] || k);
+const catName = (c) => t((c || "General").trim());
+const loc = () => (window.I18N ? window.I18N.locale() : "en-US");
+const rtl = () => document.documentElement.dir === "rtl";
 
 /* ---------------- helpers ---------------- */
 function toast(msg, err = false) {
@@ -47,14 +52,14 @@ function thumbHTML(c) {
 }
 function liveNow(c) { return c.kind === "live" && c.is_live && !c.coming_soon; }
 function soon(c) { return !!c.coming_soon; }
-function fmtDate(d) { return d ? new Date(d + "T00:00:00").toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" }) : ""; }
-function soonText(c) { return c.release_date ? `Coming ${fmtDate(c.release_date)}` : "Coming soon to MANFLIX"; }
+function fmtDate(d) { return d ? new Date(d + "T00:00:00").toLocaleDateString(loc(), { day: "numeric", month: "long", year: "numeric" }) : ""; }
+function soonText(c) { return c.release_date ? t("Coming {date}", { date: fmtDate(c.release_date) }) : t("Coming soon to MANFLIX"); }
 function primaryBtn(c) {
   if (soon(c)) {
     const inList = state.myList.has(c.id);
-    return `<button class="btn btn-white" data-mylist="${c.id}" data-soon="1">${inList ? "✓ Saved to My List" : "🔔 Remind Me"}</button>`;
+    return `<button class="btn btn-white" data-mylist="${c.id}" data-soon="1">${inList ? t("✓ Saved to My List") : t("🔔 Remind Me")}</button>`;
   }
-  return `<button class="btn btn-white" data-play="${c.id}">▶ ${liveNow(c) ? "Watch Live" : "Play"}</button>`;
+  return `<button class="btn btn-white" data-play="${c.id}">▶ ${liveNow(c) ? t("Watch Live") : t("Play")}</button>`;
 }
 
 /* ---------------- auth ---------------- */
@@ -69,21 +74,21 @@ $("#signup-form").addEventListener("submit", async (e) => {
   const f = e.target, err = $(".form-error", f), btn = $("button[type=submit]", f);
   const username = f.username.value.trim(), email = f.email.value.trim(), password = f.password.value;
   err.textContent = "";
-  if (username.length < 2) return (err.textContent = "Username must be at least 2 characters");
-  if (!/^\S+@\S+\.\S+$/.test(email)) return (err.textContent = "Please enter a valid email address");
-  if (password.length < 6) return (err.textContent = "Password must be at least 6 characters");
-  if (!f.terms.checked) return (err.textContent = "You must accept the Terms of Use and Privacy Policy to sign up");
+  if (username.length < 2) return (err.textContent = t("Username must be at least 2 characters"));
+  if (!/^\S+@\S+\.\S+$/.test(email)) return (err.textContent = t("Please enter a valid email address"));
+  if (password.length < 6) return (err.textContent = t("Password must be at least 6 characters"));
+  if (!f.terms.checked) return (err.textContent = t("You must accept the Terms of Use and Privacy Policy to sign up"));
   btn.disabled = true;
   try {
     const { data: free, error: e1 } = await sb.rpc("username_available", { name: username });
     if (e1) throw e1;
-    if (!free) throw new Error("That username is taken or reserved – please choose another");
+    if (!free) throw new Error(t("That username is taken or reserved – please choose another"));
     const { data, error } = await sb.auth.signUp({
       email, password,
       options: { data: { username, accepted_terms: true }, ...(location.protocol.startsWith("http") ? { emailRedirectTo: location.origin + location.pathname } : {}) },
     });
     if (error) throw error;
-    if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error("This email is already registered. Try signing in.");
+    if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error(t("This email is already registered. Try signing in."));
     if (!data.session) authView("confirm");
     f.reset(); resetEyes(f);
   } catch (ex) {
@@ -96,7 +101,7 @@ $("#login-form").addEventListener("submit", async (e) => {
   const f = e.target, err = $(".form-error", f), btn = $("button[type=submit]", f);
   const identifier = f.identifier.value.trim(), password = f.password.value;
   err.textContent = "";
-  if (!identifier || !password) return (err.textContent = "Please enter your username/email and password");
+  if (!identifier || !password) return (err.textContent = t("Please enter your username/email and password"));
   btn.disabled = true;
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/login`, {
@@ -118,14 +123,14 @@ function resetEyes(f) { $$(".eye", f).forEach((b) => { b.classList.remove("on");
 
 function translateErr(m = "") {
   const s = m.toLowerCase();
-  if (s.includes("invalid_credentials") || s.includes("invalid login")) return "Incorrect username/email or password";
-  if (s.includes("email_not_confirmed") || s.includes("not confirmed")) return "Please confirm your email before signing in – check your inbox";
-  if (s.includes("already registered")) return "This email is already registered. Try signing in.";
-  if (s.includes("sending confirmation") || s.includes("email rate")) return "We couldn't send the confirmation email (email limit reached). Please try again later.";
-  if (s.includes("rate limit") || s.includes("security purposes")) return "Too many attempts. Please try again in a minute.";
-  if (s.includes("database error")) return "That username is taken or not allowed";
-  if (s.includes("password")) return "Password is too weak – try a longer one";
-  return m || "Something went wrong, please try again";
+  if (s.includes("invalid_credentials") || s.includes("invalid login")) return t("Incorrect username/email or password");
+  if (s.includes("email_not_confirmed") || s.includes("not confirmed")) return t("Please confirm your email before signing in – check your inbox");
+  if (s.includes("already registered")) return t("This email is already registered. Try signing in.");
+  if (s.includes("sending confirmation") || s.includes("email rate")) return t("We couldn't send the confirmation email (email limit reached). Please try again later.");
+  if (s.includes("rate limit") || s.includes("security purposes")) return t("Too many attempts. Please try again in a minute.");
+  if (s.includes("database error")) return t("That username is taken or not allowed");
+  if (s.includes("password")) return t("Password is too weak – try a longer one");
+  return m || t("Something went wrong, please try again");
 }
 
 $("#logout-btn").addEventListener("click", () => sb.auth.signOut());
@@ -133,7 +138,7 @@ $("#logout-btn").addEventListener("click", () => sb.auth.signOut());
 /* ---------------- data ---------------- */
 async function loadContent() {
   const { data, error } = await sb.from("content").select("*").order("created_at", { ascending: false });
-  if (error) { toast("Couldn't load content", true); console.error(error); return; }
+  if (error) { toast(t("Couldn't load content"), true); console.error(error); return; }
   state.content = data;
   const { data: list } = await sb.from("my_list").select("content_id");
   state.myList = new Set((list || []).map((r) => r.content_id));
@@ -165,7 +170,7 @@ function renderBrowse() {
   const p = state.profile;
   $("#avatar").textContent = (p?.username || "M").trim()[0].toUpperCase();
   $("#pm-name").textContent = p?.username || "";
-  $("#pm-role").textContent = p?.is_admin ? "👑 MANFLIX Admin" : "Active member";
+  $("#pm-role").textContent = p?.is_admin ? t("👑 MANFLIX Admin") : t("Active member");
   $("#admin-btn").classList.toggle("hidden", !p?.is_admin);
   $("#nav").classList.toggle("has-live", state.content.some(liveNow));
   $$(".nav-links li").forEach((li) => li.classList.toggle("active", li.dataset.tab === state.tab));
@@ -181,39 +186,39 @@ function renderBrowse() {
 
   if (!list.length) {
     rows.innerHTML = `<div class="empty-state">${
-      state.query ? `<h2>No results for "${esc(state.query)}"</h2>`
-      : state.tab === "mylist" ? `<h2>Your list is empty</h2><p>Tap ＋ on any title to add it here.</p>`
-      : `<h2>Nothing here yet</h2><p>${p?.is_admin ? "Click ⚙ Admin to upload your first movie, video or live stream." : "Man Studio is preparing new content – check back soon!"}</p>`
+      state.query ? `<h2>${t('No results for "{q}"', { q: esc(state.query) })}</h2>`
+      : state.tab === "mylist" ? `<h2>${t("Your list is empty")}</h2><p>${t("Tap ＋ on any title to add it here.")}</p>`
+      : `<h2>${t("Nothing here yet")}</h2><p>${p?.is_admin ? t("Click ⚙ Admin to upload your first movie, video or live stream.") : t("Man Studio is preparing new content – check back soon!")}</p>`
     }</div>`;
     return;
   }
 
   if (state.query || state.tab === "mylist") {
-    addRow(rows, state.query ? `Search results` : "My List", list);
+    addRow(rows, state.query ? t("Search results") : t("My List"), list);
     return;
   }
 
   const lives = list.filter(liveNow);
-  if (lives.length) addRow(rows, "🔴 Live Now", lives);
+  if (lives.length) addRow(rows, t("🔴 Live Now"), lives);
   const upcoming = list.filter(soon).sort((a, b) => (a.release_date || "9999").localeCompare(b.release_date || "9999"));
-  if (upcoming.length) addRow(rows, "⏳ Coming Soon to MANFLIX", upcoming);
+  if (upcoming.length) addRow(rows, t("⏳ Coming Soon to MANFLIX"), upcoming);
   const avail = list.filter((c) => !soon(c));
   if (state.tab === "home") {
     const top = [...avail].sort((a, b) => b.views - a.views).slice(0, 10);
-    if (top.length >= 3) addRow(rows, "Top 10 on MANFLIX Today", top, true);
-    addRow(rows, "New on MANFLIX", avail.slice(0, 20));
+    if (top.length >= 3) addRow(rows, t("Top 10 on MANFLIX Today"), top, true);
+    addRow(rows, t("New on MANFLIX"), avail.slice(0, 20));
     const movies = avail.filter((c) => c.kind === "movie"), vids = avail.filter((c) => c.kind === "video");
-    if (movies.length) addRow(rows, "Movies", movies);
-    if (vids.length) addRow(rows, "Videos", vids);
+    if (movies.length) addRow(rows, t("Movies"), movies);
+    if (vids.length) addRow(rows, t("Videos"), vids);
     const pastLive = avail.filter((c) => c.kind === "live" && !c.is_live);
-    if (pastLive.length) addRow(rows, "Past Streams", pastLive);
+    if (pastLive.length) addRow(rows, t("Past Streams"), pastLive);
   }
   const cats = {};
   avail.forEach((c) => { const k = (c.category || "General").trim(); (cats[k] ||= []).push(c); });
   Object.entries(cats).forEach(([cat, items]) => {
-    if (state.tab !== "home" || Object.keys(cats).length > 1) addRow(rows, cat, items);
+    if (state.tab !== "home" || Object.keys(cats).length > 1) addRow(rows, catName(cat), items);
   });
-  if (state.tab !== "home" && !rows.children.length) addRow(rows, KIND[state.tab], avail);
+  if (state.tab !== "home" && !rows.children.length) addRow(rows, kindName(state.tab), avail);
 }
 
 function renderHero(c) {
@@ -221,18 +226,18 @@ function renderHero(c) {
   if (!c) {
     h.className = "hero empty";
     h.style.backgroundImage = "";
-    h.innerHTML = `<div class="hero-content"><div class="hero-badge"><b>M</b> MAN STUDIO</div><h1>Welcome to MANFLIX</h1><p>The home of every Man Studio movie, video and live stream.</p></div>`;
+    h.innerHTML = `<div class="hero-content"><div class="hero-badge"><b>M</b> MAN STUDIO</div><h1>${t("Welcome to MANFLIX")}</h1><p>${t("The home of every Man Studio movie, video and live stream.")}</p></div>`;
     return;
   }
   h.className = "hero";
   h.style.backgroundImage = posterOf(c) ? `url("${encodeURI(posterOf(c))}")` : "radial-gradient(ellipse at 70% 30%, rgba(229,9,20,.45), transparent 60%), #000";
   h.innerHTML = `<div class="hero-content">
-    <div class="hero-badge"><b>M</b> ${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : esc(KIND[c.kind]).toUpperCase()}</div>
+    <div class="hero-badge"><b>M</b> ${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : esc(kindName(c.kind)).toUpperCase()}</div>
     <h1>${esc(c.title)}</h1>${soon(c) ? `<div class="soon-date">${esc(soonText(c))}</div>` : ""}
     <p>${esc(c.description)}</p>
     <div class="hero-actions">
       ${primaryBtn(c)}
-      <button class="btn btn-gray" data-info="${c.id}">ⓘ More Info</button>
+      <button class="btn btn-gray" data-info="${c.id}">${t("ⓘ More Info")}</button>
     </div></div>`;
 }
 
@@ -241,9 +246,9 @@ function addRow(parent, title, items, top10 = false) {
   const row = document.createElement("section");
   row.className = "row" + (top10 ? " top10" : "");
   row.innerHTML = `<h3>${esc(title)}</h3><div class="row-wrap">
-    <button class="row-arrow prev" aria-label="Previous">‹</button>
+    <button class="row-arrow prev" aria-label="${t("Previous")}">‹</button>
     <div class="row-track"></div>
-    <button class="row-arrow next" aria-label="Next">›</button></div>`;
+    <button class="row-arrow next" aria-label="${t("Next")}">›</button></div>`;
   const track = $(".row-track", row);
   items.forEach((c, i) => {
     const card = document.createElement("div");
@@ -252,12 +257,12 @@ function addRow(parent, title, items, top10 = false) {
     card.innerHTML = top10
       ? `<div class="num">${i + 1}</div><div class="poster">${thumbHTML(c)}</div>`
       : `${thumbHTML(c)}<span class="card-logo">M</span>${liveNow(c) ? '<span class="badge-live">LIVE</span>' : ""}${soon(c) ? '<span class="badge-soon">COMING SOON</span>' : ""}
-         <div class="card-info"><b>${esc(c.title)}</b>${soon(c) ? `<small>${esc(soonText(c))}</small>` : `<small>${esc(KIND[c.kind])}</small> ${c.duration ? "· " + esc(c.duration) : ""}`}</div>`;
+         <div class="card-info"><b>${esc(c.title)}</b>${soon(c) ? `<small>${esc(soonText(c))}</small>` : `<small>${esc(kindName(c.kind))}</small> ${c.duration ? "· " + esc(c.duration) : ""}`}</div>`;
     track.appendChild(card);
   });
   const step = () => track.clientWidth * 0.85;
-  $(".prev", row).onclick = () => track.scrollBy({ left: -step() });
-  $(".next", row).onclick = () => track.scrollBy({ left: step() });
+  $(".prev", row).onclick = () => track.scrollBy({ left: rtl() ? step() : -step() });
+  $(".next", row).onclick = () => track.scrollBy({ left: rtl() ? -step() : step() });
   parent.appendChild(row);
 }
 
@@ -265,23 +270,24 @@ function addRow(parent, title, items, top10 = false) {
 function openDetail(id) {
   const c = state.content.find((x) => x.id === id);
   if (!c) return;
+  openDetail.id = id;
   const inList = state.myList.has(c.id);
   const top = $("#detail-top");
   top.style.backgroundImage = posterOf(c) ? `url("${encodeURI(posterOf(c))}")` : "radial-gradient(ellipse at 70% 30%, rgba(229,9,20,.45), transparent 60%)";
   top.innerHTML = `<div><h2>${esc(c.title)}</h2><div class="detail-actions">
       ${primaryBtn(c)}
-      ${soon(c) ? "" : `<button class="round" data-mylist="${c.id}" title="${inList ? "Remove from My List" : "Add to My List"}">${inList ? "✓" : "＋"}</button>`}
+      ${soon(c) ? "" : `<button class="round" data-mylist="${c.id}" title="${inList ? t("Remove from My List") : t("Add to My List")}">${inList ? "✓" : "＋"}</button>`}
     </div></div>`;
   $("#detail-body").innerHTML = `<div>
-      ${soon(c) ? `<div class="soon-date">⏳ ${esc(soonText(c))}</div>` : ""}<div class="meta">${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : '<span class="match">New</span>'}
+      ${soon(c) ? `<div class="soon-date">⏳ ${esc(soonText(c))}</div>` : ""}<div class="meta">${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : '<span class="match">' + t("New") + '</span>'}
         ${c.year ? `<span>${esc(c.year)}</span>` : ""}${c.age_rating ? `<span class="age">${esc(c.age_rating)}</span>` : ""}
         ${c.duration ? `<span>${esc(c.duration)}</span>` : ""}<span class="hd">HD</span></div>
-      <p>${esc(c.description) || "No description."}</p></div>
+      <p>${esc(c.description) || t("No description.")}</p></div>
     <div class="side-info">
-      <div>Type: <span>${esc(KIND[c.kind])}</span></div>
-      <div>Category: <span>${esc(c.category || "General")}</span></div>
-      <div>Produced by: <span>Man Studio</span></div>
-      <div>Views: <span>${c.views.toLocaleString("en-US")}</span></div></div>`;
+      <div>${t("Type")}: <span>${esc(kindName(c.kind))}</span></div>
+      <div>${t("Category")}: <span>${esc(catName(c.category))}</span></div>
+      <div>${t("Produced by")}: <span>Man Studio</span></div>
+      <div>${t("Views")}: <span>${c.views.toLocaleString(loc())}</span></div></div>`;
   $("#detail").classList.remove("hidden");
 }
 
@@ -289,10 +295,10 @@ async function toggleMyList(id, btn) {
   const has = state.myList.has(id);
   const q = has ? sb.from("my_list").delete().eq("content_id", id) : sb.from("my_list").insert({ content_id: id });
   const { error } = await q;
-  if (error) return toast("Couldn't update your list", true);
+  if (error) return toast(t("Couldn't update your list"), true);
   has ? state.myList.delete(id) : state.myList.add(id);
-  if (btn) btn.textContent = btn.dataset.soon ? (has ? "🔔 Remind Me" : "✓ Saved to My List") : has ? "＋" : "✓";
-  toast(has ? "Removed from My List" : btn?.dataset.soon ? "🔔 Saved! You'll find it in My List when it's out" : "Added to My List");
+  if (btn) btn.textContent = btn.dataset.soon ? (has ? t("🔔 Remind Me") : t("✓ Saved to My List")) : has ? "＋" : "✓";
+  toast(has ? t("Removed from My List") : btn?.dataset.soon ? t("🔔 Saved! You'll find it in My List when it's out") : t("Added to My List"));
   if (state.tab === "mylist") renderBrowse();
 }
 
@@ -322,7 +328,7 @@ function parseSource(url) {
   try {
     const yt = ytInfo(url);
     if (yt) {
-      const q = new URLSearchParams({ autoplay: "1", rel: "0", modestbranding: "1", playsinline: "1" });
+      const q = new URLSearchParams({ autoplay: "1", rel: "0", modestbranding: "1", playsinline: "1", hl: window.I18N ? window.I18N.lang : "en", cc_lang_pref: window.I18N ? window.I18N.lang : "en" });
       if (yt.start) q.set("start", yt.start);
       if (location.protocol.startsWith("http")) q.set("origin", location.origin);
       return { type: "iframe", yt: yt.id, src: `https://www.youtube.com/embed/${yt.id}?${q}` };
@@ -345,10 +351,10 @@ function parseSource(url) {
 async function play(id) {
   const c = state.content.find((x) => x.id === id);
   if (!c) return;
-  if (soon(c)) return toast(`⏳ ${soonText(c)} – not available to watch yet`);
+  if (soon(c)) return toast(t("⏳ {when} – not available to watch yet", { when: soonText(c) }));
   $("#detail").classList.add("hidden");
   const stage = $("#player-stage");
-  stage.innerHTML = `<p class="player-msg">Loading...</p>`;
+  stage.innerHTML = `<p class="player-msg">${t("Loading...")}</p>`;
   $("#player-title").textContent = c.title;
   $("#player").classList.remove("hidden");
   document.body.style.overflow = "hidden";
@@ -357,11 +363,11 @@ async function play(id) {
   let src = null;
   if (c.video_path) {
     const { data, error } = await sb.storage.from("videos").createSignedUrl(c.video_path, 60 * 60 * 6);
-    if (error) { stage.innerHTML = `<p class="player-msg">Couldn't load the video.</p>`; return; }
+    if (error) { stage.innerHTML = `<p class="player-msg">${t("Couldn't load the video.")}</p>`; return; }
     src = { type: "video", src: data.signedUrl };
   } else if (c.video_url) src = parseSource(c.video_url);
 
-  if (!src) { stage.innerHTML = `<p class="player-msg">${c.kind === "live" ? "The stream hasn't started yet – check back soon!" : "This title doesn't have a video yet."}</p>`; return; }
+  if (!src) { stage.innerHTML = `<p class="player-msg">${c.kind === "live" ? t("The stream hasn't started yet – check back soon!") : t("This title doesn't have a video yet.")}</p>`; return; }
 
   const ext = $("#player-ext");
   ext.classList.toggle("hidden", !src.yt);
@@ -400,9 +406,9 @@ async function renderAdmin() {
   const { count: users } = await sb.from("profiles").select("*", { count: "exact", head: true });
   const views = list.reduce((s, c) => s + (c.views || 0), 0);
   $("#stats").innerHTML = [
-    ["Registered members", users ?? "–", "red"], ["Movies", list.filter((c) => c.kind === "movie").length],
-    ["Videos", list.filter((c) => c.kind === "video").length], ["Live streams", list.filter((c) => c.kind === "live").length],
-    ["Total views", views.toLocaleString("en-US")],
+    [t("Registered members"), users ?? "–", "red"], [t("Movies"), list.filter((c) => c.kind === "movie").length],
+    [t("Videos"), list.filter((c) => c.kind === "video").length], [t("Live streams"), list.filter((c) => c.kind === "live").length],
+    [t("Total views"), views.toLocaleString(loc())],
   ].map(([l, v, cls]) => `<div class="stat ${cls || ""}"><b>${v}</b><span>${l}</span></div>`).join("");
 
   $("#cat-list").innerHTML = [...new Set(list.map((c) => c.category).filter(Boolean))].map((c) => `<option value="${esc(c)}">`).join("");
@@ -410,14 +416,14 @@ async function renderAdmin() {
     <div class="admin-item">
       <div class="thumb" style="${posterOf(c) ? `background-image:url('${encodeURI(posterOf(c))}')` : ""}">${posterOf(c) ? "" : "🎞"}</div>
       <div><h4>${esc(c.title)} ${liveNow(c) ? '<span class="badge-live" style="position:static;display:inline-flex">LIVE</span>' : ""}</h4>
-        <p>${esc(KIND[c.kind])} · ${esc(c.category || "General")} · ${c.views} views ${c.featured ? "· ⭐ Banner" : ""} ${soon(c) ? `· ⏳ COMING SOON${c.release_date ? " (" + esc(fmtDate(c.release_date)) + ")" : ""}` : ""} ${c.video_path ? "· 📁 File" : c.video_url && ytInfo(c.video_url) ? "· ▶ YouTube" : c.video_url ? "· 🔗 Link" : "· ⚠ No video"}</p></div>
+        <p>${esc(kindName(c.kind))} · ${esc(catName(c.category))} · ${t("{n} views", { n: c.views })} ${c.featured ? t("· ⭐ Banner") : ""} ${soon(c) ? `· ⏳ COMING SOON${c.release_date ? " (" + esc(fmtDate(c.release_date)) + ")" : ""}` : ""} ${c.video_path ? t("· 📁 File") : c.video_url && ytInfo(c.video_url) ? "· ▶ YouTube" : c.video_url ? t("· 🔗 Link") : t("· ⚠ No video")}</p></div>
       <div class="acts">
-        ${c.kind === "live" ? `<button data-act="live" data-id="${c.id}" class="${c.is_live ? "on" : ""}">${c.is_live ? "⏹ End stream" : "🔴 Go live"}</button>` : ""}
-        <button data-act="soon" data-id="${c.id}" class="${soon(c) ? "on" : ""}">${soon(c) ? "🚀 Release now" : "⏳ COMING SOON"}</button>
-        <button data-act="feat" data-id="${c.id}">${c.featured ? "Unfeature" : "⭐ Feature"}</button>
-        <button data-act="edit" data-id="${c.id}">✏ Edit</button>
-        <button data-act="del" data-id="${c.id}" class="del">🗑 Delete</button>
-      </div></div>`).join("") : `<p class="hint">No content uploaded yet.</p>`;
+        ${c.kind === "live" ? `<button data-act="live" data-id="${c.id}" class="${c.is_live ? "on" : ""}">${c.is_live ? t("⏹ End stream") : t("🔴 Go live")}</button>` : ""}
+        <button data-act="soon" data-id="${c.id}" class="${soon(c) ? "on" : ""}">${soon(c) ? t("🚀 Release now") : "⏳ COMING SOON"}</button>
+        <button data-act="feat" data-id="${c.id}">${c.featured ? t("Unfeature") : t("⭐ Feature")}</button>
+        <button data-act="edit" data-id="${c.id}">${t("✏ Edit")}</button>
+        <button data-act="del" data-id="${c.id}" class="del">${t("🗑 Delete")}</button>
+      </div></div>`).join("") : `<p class="hint">${t("No content uploaded yet.")}</p>`;
 }
 
 $("#admin-list").addEventListener("click", async (e) => {
@@ -427,19 +433,19 @@ $("#admin-list").addEventListener("click", async (e) => {
   if (!c) return;
   if (b.dataset.act === "edit") return fillForm(c);
   if (b.dataset.act === "del") {
-    if (!confirm(`Permanently delete "${c.title}"?`)) return;
+    if (!(await ask(t('Permanently delete "{title}"?', { title: c.title })))) return;
     const { error } = await sb.from("content").delete().eq("id", c.id);
-    if (error) return toast("Delete failed", true);
+    if (error) return toast(t("Delete failed"), true);
     if (c.video_path) sb.storage.from("videos").remove([c.video_path]);
     const poster = posterPath(c.thumbnail_url);
     if (poster) sb.storage.from("posters").remove([poster]);
-    toast("Deleted");
+    toast(t("Deleted"));
   } else {
     const act = b.dataset.act;
     const patch = act === "live" ? { is_live: !c.is_live } : act === "soon" ? { coming_soon: !c.coming_soon } : { featured: !c.featured };
     const { error } = await sb.from("content").update(patch).eq("id", c.id);
-    if (error) return toast("Update failed", true);
-    toast(act === "live" ? (patch.is_live ? "🔴 You're live!" : "Stream ended") : act === "soon" ? (patch.coming_soon ? "⏳ Marked as COMING SOON" : "🚀 Released!") : "Updated");
+    if (error) return toast(t("Update failed"), true);
+    toast(act === "live" ? (patch.is_live ? t("🔴 You're live!") : t("Stream ended")) : act === "soon" ? (patch.coming_soon ? t("⏳ Marked as COMING SOON") : t("🚀 Released!")) : t("Updated"));
   }
   await loadContent(); renderAdmin();
 });
@@ -455,17 +461,20 @@ function fillForm(c) {
   ["id", "title", "description", "kind", "category", "year", "duration", "age_rating", "thumbnail_url", "video_url", "release_date"].forEach((k) => (f[k].value = c[k] ?? ""));
   f.featured.checked = c.featured; f.is_live.checked = c.is_live; f.coming_soon.checked = c.coming_soon;
   $("#release-wrap").classList.toggle("hidden", !c.coming_soon);
-  $("#form-title").textContent = `Edit: ${c.title}`;
+  $("#form-title").textContent = t("Edit: {title}", { title: c.title });
+  fillForm.title = c.title;
   $("#cancel-edit").classList.remove("hidden");
-  $("button[type=submit]", f).textContent = "Save changes";
+  $("button[type=submit]", f).textContent = t("Save changes");
+  syncFileNames();
   f.scrollIntoView({ behavior: "smooth" });
 }
 function resetForm() {
   const f = $("#content-form");
   f.reset(); f.id.value = ""; $("#release-wrap").classList.add("hidden"); $("#yt-preview").classList.add("hidden");
-  $("#form-title").textContent = "Upload new content";
+  $("#form-title").textContent = t("Upload new content");
   $("#cancel-edit").classList.add("hidden");
-  $("button[type=submit]", f).textContent = "Publish";
+  $("button[type=submit]", f).textContent = t("Publish");
+  syncFileNames();
   $(".form-error", f).textContent = "";
 }
 $("#cancel-edit").onclick = resetForm;
@@ -486,7 +495,7 @@ async function onVideoUrl() {
   if (!yt) { box.classList.add("hidden"); return; }
   const my = ++ytReq;
   box.classList.remove("hidden");
-  box.innerHTML = `<img src="${ytThumb(yt.id)}" alt=""><div><span class="yt-tag">YouTube</span><b>Loading details from YouTube...</b></div>`;
+  box.innerHTML = `<img src="${ytThumb(yt.id)}" alt=""><div><span class="yt-tag">YouTube</span><b>${t("Loading details from YouTube...")}</b></div>`;
   let meta = null;
   try {
     const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/watch?v=" + yt.id)}`);
@@ -498,8 +507,8 @@ async function onVideoUrl() {
   if (!f.thumbnail_url.value.trim() && !f.thumb_file.files.length) f.thumbnail_url.value = thumb;
   if (yt.live) { f.kind.value = "live"; f.is_live.checked = true; }
   box.innerHTML = `<img src="${esc(thumb)}" alt=""><div><span class="yt-tag">YouTube</span>
-    <b>${esc(meta?.title || "YouTube video")}</b>
-    <small>${meta ? `Channel: ${esc(meta.author_name)} · ` : ""}${meta ? "Title and poster filled in automatically" : "Couldn't read the details – the video may be private or block embedding"}</small></div>`;
+    <b>${esc(meta?.title || t("YouTube video"))}</b>
+    <small>${meta ? t("Channel: {name} · ", { name: esc(meta.author_name) }) : ""}${meta ? t("Title and poster filled in automatically") : t("Couldn't read the details – the video may be private or block embedding")}</small></div>`;
 }
 $("#content-form").video_url.addEventListener("input", () => { clearTimeout(onVideoUrl._t); onVideoUrl._t = setTimeout(onVideoUrl, 350); });
 $("#content-form").coming_soon.addEventListener("change", (e) => $("#release-wrap").classList.toggle("hidden", !e.target.checked));
@@ -527,10 +536,13 @@ $("#content-form").addEventListener("submit", async (e) => {
   const prog = $("#upload-progress"), bar = $("div", prog), lbl = $("span", prog);
   err.textContent = "";
   const title = f.title.value.trim();
-  if (!title) return (err.textContent = "Title is required");
+  if (!title) return (err.textContent = t("Title is required"));
   const videoFile = f.video_file.files[0], thumbFile = f.thumb_file.files[0];
-  if (videoFile && videoFile.size > 50 * 1024 * 1024) return (err.textContent = "The video file is over 50MB. Upload a smaller file or use a link.");
-  if (f.video_url.value && !parseSource(f.video_url.value)) return (err.textContent = "That video link isn't valid");
+  if (videoFile && videoFile.size > 50 * 1024 * 1024) return (err.textContent = t("The video file is over 50MB. Upload a smaller file or use a link."));
+  if (f.video_url.value && !parseSource(f.video_url.value)) return (err.textContent = t("That video link isn't valid"));
+  if (f.thumbnail_url.value.trim() && !/^https?:\/\/\S+$/i.test(f.thumbnail_url.value.trim())) return (err.textContent = t("That image link isn't valid"));
+  const rd = f.release_date.value.trim();
+  if (f.coming_soon.checked && rd && !(/^\d{4}-\d{2}-\d{2}$/.test(rd) && !isNaN(new Date(rd + "T00:00:00")))) return (err.textContent = t("Release date must look like 2027-03-01"));
 
   const editing = f.id.value ? state.content.find((c) => c.id === f.id.value) : null;
   const row = {
@@ -554,7 +566,7 @@ $("#content-form").addEventListener("submit", async (e) => {
     if (videoFile) {
       const p = `${state.user.id}/${safeName(videoFile.name)}`;
       prog.classList.remove("hidden");
-      await uploadWithProgress("videos", p, videoFile, (r) => { bar.style.width = `${Math.round(r * 100)}%`; lbl.textContent = `Uploading video... ${Math.round(r * 100)}%`; });
+      await uploadWithProgress("videos", p, videoFile, (r) => { bar.style.width = `${Math.round(r * 100)}%`; lbl.textContent = t("Uploading video... {p}%", { p: Math.round(r * 100) }); });
       row.video_path = p; row.video_url = null;
     }
     if (editing && editing.video_path && editing.video_path !== row.video_path) sb.storage.from("videos").remove([editing.video_path]);
@@ -562,12 +574,12 @@ $("#content-form").addEventListener("submit", async (e) => {
       ? await sb.from("content").update(row).eq("id", editing.id)
       : await sb.from("content").insert({ ...row, created_by: state.user.id });
     if (error) throw error;
-    toast(editing ? "Changes saved ✓" : "Published on MANFLIX ✓");
+    toast(editing ? t("Changes saved ✓") : t("Published on MANFLIX ✓"));
     resetForm();
     await loadContent(); renderAdmin();
   } catch (ex) {
     console.error(ex);
-    err.textContent = "Save failed: " + (ex.message || ex);
+    err.textContent = t("Save failed: ") + (ex.message || ex);
   } finally {
     btn.disabled = false;
     prog.classList.add("hidden"); bar.style.width = "0";
@@ -578,7 +590,7 @@ $("#admin-btn").onclick = () => { if (state.profile?.is_admin) { show("admin"); 
 $("#admin-back").onclick = () => { show("browse"); renderBrowse(); };
 
 /* ---------------- legal ---------------- */
-const LEGAL = {
+const LEGAL_EN = {
   terms: `<h2>Terms of Use – MANFLIX</h2><p class="upd">Last updated: December 2026</p>
     <h3>1. General</h3><p>MANFLIX is a streaming service by Man Studio. By signing up and using the site you agree to these terms.</p>
     <h3>2. Your membership</h3><ul><li>To watch content you need an account with a username, email and password.</li><li>Your membership is personal – don't transfer or share it.</li><li>You are responsible for keeping your password secret.</li></ul>
@@ -594,6 +606,69 @@ const LEGAL = {
     <h3>Cookies</h3><p>The site only stores your sign-in data in your browser so you don't have to sign in every time.</p>`,
 };
 
+const LEGAL_HE = {
+  terms: `<h2>תנאי שימוש – MANFLIX</h2><p class="upd">עודכן לאחרונה: דצמבר 2026</p>
+    <h3>1. כללי</h3><p>MANFLIX הוא שירות צפייה של Man Studio. ההרשמה והשימוש באתר מהווים הסכמה לתנאים אלה.</p>
+    <h3>2. המנוי</h3><ul><li>כדי לצפות בתוכן יש ליצור מנוי עם שם משתמש, אימייל וסיסמה.</li><li>המנוי אישי – אין להעביר או לשתף אותו.</li><li>את/ה אחראי/ת לשמירה על סודיות הסיסמה.</li></ul>
+    <h3>3. כללי התנהגות</h3><ul><li>אסור להוריד, להעתיק, להקליט או להפיץ מחדש תוכן מהאתר.</li><li>אסור לבחור שם משתמש פוגעני או להתחזות לאחרים (כולל ל-Man Studio).</li><li>אסור לנסות לפרוץ, לעקוף הגבלות או לפגוע בפעילות האתר.</li></ul>
+    <h3>4. זכויות יוצרים</h3><p>כל התכנים באתר שייכים ל-Man Studio או מוצגים ברשות, ומוגנים בזכויות יוצרים.</p>
+    <h3>5. הפסקת שירות</h3><p>Man Studio רשאית לחסום או למחוק מנוי שמפר את הכללים, ולשנות או להפסיק את השירות בכל עת.</p>
+    <h3>6. אחריות</h3><p>השירות ניתן כפי שהוא (AS IS), ללא התחייבות לזמינות רציפה.</p>`,
+  privacy: `<h2>מדיניות פרטיות – MANFLIX</h2><p class="upd">עודכן לאחרונה: דצמבר 2026</p>
+    <h3>איזה מידע אנחנו שומרים</h3><ul><li>שם משתמש וכתובת אימייל שהזנת בהרשמה.</li><li>סיסמה – נשמרת מוצפנת בלבד ואיננו יכולים לראות אותה.</li><li>"הרשימה שלי" ומונה צפיות כללי לכל כותר.</li></ul>
+    <h3>למה</h3><p>כדי לנהל את המנוי, לאפשר כניסה, ולהציג לך את התוכן והרשימה שלך.</p>
+    <h3>שיתוף מידע</h3><p>איננו מוכרים או משתפים את המידע שלך עם צד שלישי. המידע מאוחסן אצל ספק התשתית Supabase.</p>
+    <h3>מחיקת מידע</h3><p>ניתן לבקש מ-Man Studio למחוק את המנוי וכל המידע הקשור אליו בכל עת.</p>
+    <h3>עוגיות</h3><p>האתר שומר בדפדפן רק את נתוני ההתחברות שלך כדי שלא תצטרך/י להתחבר כל פעם.</p>`,
+};
+function openLegal(which) {
+  openLegal.which = which;
+  $("#legal-content").innerHTML = (window.I18N && window.I18N.lang === "he" ? LEGAL_HE : LEGAL_EN)[which];
+  $("#legal").classList.remove("hidden");
+}
+
+/* ---------------- file pickers & confirm dialog ---------------- */
+function syncFileNames() {
+  $$(".file-pick").forEach((w) => {
+    const inp = $("input", w), name = $(".fp-name", w);
+    const file = inp.files && inp.files[0];
+    name.textContent = file ? file.name : t("No file chosen");
+    name.classList.toggle("has", !!file);
+  });
+}
+$$(".file-pick input").forEach((inp) => inp.addEventListener("change", syncFileNames));
+$$(".file-pick").forEach((w) => w.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("input", w).click(); } }));
+$$(".file-pick").forEach((w) => w.setAttribute("tabindex", "0"));
+
+function ask(title) {
+  return new Promise((resolve) => {
+    const m = $("#ask");
+    $("#ask-title").textContent = title;
+    m.classList.remove("hidden");
+    $("#ask-ok").focus();
+    const done = (v) => { m.classList.add("hidden"); $("#ask-ok").onclick = $("#ask-cancel").onclick = null; m.onclick = null; resolve(v); };
+    $("#ask-ok").onclick = () => done(true);
+    $("#ask-cancel").onclick = () => done(false);
+    m.onclick = (e) => { if (e.target === m) done(false); };
+  });
+}
+
+/* ---------------- language switch ---------------- */
+document.addEventListener("manflix:lang", () => {
+  syncFileNames();
+  const f = $("#content-form");
+  if (f.id.value) { $("#form-title").textContent = t("Edit: {title}", { title: fillForm.title || "" }); $("button[type=submit]", f).textContent = t("Save changes"); }
+  else { $("#form-title").textContent = t("Upload new content"); $("button[type=submit]", f).textContent = t("Publish"); }
+  $$(".form-error").forEach((e) => (e.textContent = ""));
+  $$(".eye").forEach((b) => (b.title = b.ariaLabel = b.classList.contains("on") ? t("Hide password") : t("Show password")));
+  if (state.user && !$("#browse").classList.contains("hidden")) renderBrowse();
+  if (state.user && !$("#admin").classList.contains("hidden")) renderAdmin();
+  if (!$("#detail").classList.contains("hidden") && openDetail.id) openDetail(openDetail.id);
+  if (!$("#legal").classList.contains("hidden") && openLegal.which) openLegal(openLegal.which);
+  if (f.video_url.value && !$("#yt-preview").classList.contains("hidden")) onVideoUrl();
+});
+syncFileNames();
+
 /* ---------------- global events ---------------- */
 document.addEventListener("click", (e) => {
   const eye = e.target.closest(".eye");
@@ -603,14 +678,14 @@ document.addEventListener("click", (e) => {
     inp.type = showIt ? "text" : "password";
     inp.classList.add("pw");
     eye.classList.toggle("on", showIt);
-    eye.title = eye.ariaLabel = showIt ? "Hide password" : "Show password";
+    eye.title = eye.ariaLabel = showIt ? t("Hide password") : t("Show password");
     inp.focus();
     return;
   }
   const go = e.target.closest("[data-go]");
   if (go) { e.preventDefault(); authView(go.dataset.go); return; }
   const open = e.target.closest("[data-open]");
-  if (open) { e.preventDefault(); $("#legal-content").innerHTML = LEGAL[open.dataset.open]; $("#legal").classList.remove("hidden"); return; }
+  if (open) { e.preventDefault(); openLegal(open.dataset.open); return; }
   const pl = e.target.closest("[data-play]");
   if (pl) { play(pl.dataset.play); return; }
   const ml = e.target.closest("[data-mylist]");
@@ -625,6 +700,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (!$("#player").classList.contains("hidden")) return closePlayer();
+  if (!$("#ask").classList.contains("hidden")) return $("#ask-cancel").click();
   $$(".modal").forEach((m) => m.classList.add("hidden"));
 });
 window.addEventListener("scroll", () => $("#nav").classList.toggle("solid", scrollY > 60));
@@ -644,7 +720,7 @@ async function onSession(session) {
   await loadContent();
   subscribeRealtime();
   show("browse"); renderBrowse();
-  if (state.profile?.is_admin) toast(`👑 Welcome, ${state.profile.username} – admin mode on`);
+  if (state.profile?.is_admin) toast(t("👑 Welcome, {name} – admin mode on", { name: state.profile.username }));
 }
 
 let lastUid;
@@ -653,7 +729,7 @@ sb.auth.onAuthStateChange((event, session) => {
   if (event === "TOKEN_REFRESHED" || (uid === lastUid && event !== "INITIAL_SESSION")) return;
   lastUid = uid;
   setTimeout(async () => {
-    try { await onSession(session); } catch (ex) { console.error(ex); toast("Loading error", true); }
+    try { await onSession(session); } catch (ex) { console.error(ex); toast(t("Loading error"), true); }
     $("#loader").classList.add("done");
   }, 0);
 });

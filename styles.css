@@ -270,3 +270,51 @@ legend { padding: 0 8px; color: #fff; font-weight: 700; }
 .player-ext { position: absolute; bottom: 22px; right: 24px; z-index: 3; background: rgba(0,0,0,.65); color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 4px; font-size: 14px; border: 1px solid #444; }
 .player-ext:hover { background: #ff0033; border-color: #ff0033; }
 .yt-mark { position: absolute; top: 8px; left: 8px; background: #ff0033; color: #fff; font-size: 11px; font-weight: 900; padding: 1px 6px; border-radius: 3px; }
+
+/* ---------- language switch ---------- */
+.top-actions { display: flex; align-items: center; gap: 12px; }
+.lang-btn { background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.35); color: #fff; border-radius: 4px; padding: 6px 12px; font: 500 14px "Heebo", sans-serif; cursor: pointer; white-space: nowrap; transition: .15s; }
+.lang-btn:hover { background: rgba(255,255,255,.14); border-color: #fff; }
+@media (max-width: 860px) { .lang-btn { padding: 5px 9px; font-size: 13px; } }
+
+/* ---------- file picker (instead of the browser's own, which follows the OS language) ---------- */
+.file-pick { position: relative; display: flex; align-items: center; gap: 10px; background: #2b2b2b; border: 1px solid #3a3a3a; border-radius: 4px; padding: 6px; cursor: pointer; min-width: 0; }
+.file-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.file-pick:hover, .file-pick:focus-within { border-color: var(--red); }
+.fp-btn { flex: none; background: #444; color: #fff; padding: 5px 12px; border-radius: 3px; font-size: 14px; }
+.file-pick:hover .fp-btn { background: var(--red); }
+.fp-name { color: #bbb; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.fp-name.has { color: #fff; }
+
+/* ---------- confirm dialog ---------- */
+.ask-box { width: min(440px, 100%); padding: 28px 30px 22px; }
+.ask-box h3 { font-size: 20px; margin-bottom: 6px; word-break: break-word; }
+.ask-box p { color: var(--muted); }
+
+/* ---------- Hebrew: right-to-left ---------- */
+[dir=rtl] body, [dir=rtl] input, [dir=rtl] textarea, [dir=rtl] select, [dir=rtl] button { font-family: "Heebo", system-ui, sans-serif; }
+[dir=rtl] .field span { left: auto; right: 16px; }
+[dir=rtl] .field input[type=password], [dir=rtl] .field input.pw { padding-right: 16px; padding-left: 48px; }
+[dir=rtl] .eye { right: auto; left: 10px; }
+[dir=rtl] .profile-menu { right: auto; left: 0; }
+[dir=rtl] .profile-menu button { text-align: right; }
+[dir=rtl] .hero::before { background: linear-gradient(to top, var(--bg) 0%, rgba(20,20,20,.6) 18%, transparent 40%), linear-gradient(to left, rgba(0,0,0,.85) 0%, rgba(0,0,0,.35) 45%, transparent 70%); }
+[dir=rtl] .row-arrow.prev { left: auto; right: 0; }
+[dir=rtl] .row-arrow.next { right: auto; left: 0; }
+[dir=rtl] .card .card-logo { left: auto; right: 8px; }
+[dir=rtl] .badge-live { right: auto; left: 8px; }
+[dir=rtl] .badge-soon { right: auto; left: 8px; }
+[dir=rtl] .yt-mark { left: auto; right: 8px; }
+[dir=rtl] .modal-close { right: auto; left: 14px; }
+[dir=rtl] .legal-box ul { padding-left: 0; padding-right: 22px; }
+[dir=rtl] .player-back { left: auto; right: 24px; }
+[dir=rtl] .player-ext { right: auto; left: 24px; }
+[dir=rtl] .progress div { inset: 0 0 0 auto; }
+[dir=rtl] .badge-soon, [dir=rtl] .badge-live, [dir=rtl] .logo, [dir=rtl] .num { direction: ltr; }
+/* user content keeps its own direction (English titles/descriptions inside the Hebrew layout) */
+[dir=rtl] .hero-content h1, [dir=rtl] .hero-content p, [dir=rtl] #detail-top h2, [dir=rtl] .detail-body p,
+[dir=rtl] .card-info b, [dir=rtl] .admin-item h4, [dir=rtl] .player-title, [dir=rtl] .yt-preview b,
+[dir=rtl] .pm-name, [dir=rtl] .row h3 { unicode-bidi: plaintext; text-align: right; }
+[dir=rtl] .player-title { text-align: center; }
+[dir=rtl] .panel input[name=age_rating], [dir=rtl] .panel input[name=thumbnail_url], [dir=rtl] .panel input[name=release_date],
+[dir=rtl] .panel input[name=year] { direction: ltr; text-align: right; }

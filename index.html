@@ -23,7 +23,10 @@
     <div class="landing-bg"></div>
     <header class="landing-top">
       <div class="logo">MANFLIX</div>
-      <button class="btn btn-red btn-sm" data-go="login">Sign In</button>
+      <div class="top-actions">
+        <button class="lang-btn" type="button" data-lang-toggle>🌐 עברית</button>
+        <button class="btn btn-red btn-sm" data-go="login">Sign In</button>
+      </div>
     </header>
 
     <div class="landing-hero" id="landing-hero">
@@ -51,9 +54,9 @@
       </label>
       <label class="check">
         <input type="checkbox" name="terms" required />
-        <span>I have read and agree to the MANFLIX <a href="#" data-open="terms">Terms of Use</a> and <a href="#" data-open="privacy">Privacy Policy</a></span>
+        <span data-i18n="terms_agree">I have read and agree to the MANFLIX <a href="#" data-open="terms">Terms of Use</a> and <a href="#" data-open="privacy">Privacy Policy</a></span>
       </label>
-      <p class="form-error" role="alert"></p>
+      <p class="form-error" role="alert" data-noi18n></p>
       <button type="submit" class="btn btn-red btn-block">Sign Up &amp; Watch</button>
       <p class="muted">Already a member? <a href="#" data-go="login">Sign in</a></p>
     </form>
@@ -70,7 +73,7 @@
         <span>Password</span>
         <button type="button" class="eye" aria-label="Show password" title="Show password"><svg viewBox="0 0 24 24" width="22" height="22"><path class="eye-open" fill="currentColor" d="M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7Zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9Zm0-2.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path class="eye-slash" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 4l16 16"/></svg></button>
       </label>
-      <p class="form-error" role="alert"></p>
+      <p class="form-error" role="alert" data-noi18n></p>
       <button type="submit" class="btn btn-red btn-block">Sign In</button>
       <p class="muted">New to MANFLIX? <a href="#" data-go="signup">Sign up now</a></p>
     </form>
@@ -103,6 +106,7 @@
         </ul>
       </div>
       <div class="nav-end">
+        <button class="lang-btn" type="button" data-lang-toggle>🌐 עברית</button>
         <div class="search">
           <button class="icon-btn" id="search-toggle" aria-label="Search">
             <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.38A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg>
@@ -113,8 +117,8 @@
         <div class="profile" id="profile">
           <div class="avatar" id="avatar">M</div>
           <div class="profile-menu">
-            <div class="pm-name" id="pm-name"></div>
-            <div class="pm-role" id="pm-role"></div>
+            <div class="pm-name" id="pm-name" data-noi18n></div>
+            <div class="pm-role" id="pm-role" data-noi18n></div>
             <a class="pm-app" href="install.html">📲 Get the MANFLIX app</a>
             <button id="logout-btn">Sign out of MANFLIX</button>
           </div>
@@ -122,8 +126,8 @@
       </div>
     </nav>
 
-    <header id="hero" class="hero"></header>
-    <main id="rows"></main>
+    <header id="hero" class="hero" data-noi18n></header>
+    <main id="rows" data-noi18n></main>
     <footer class="browse-footer">
       <a href="#" data-open="terms">Terms of Use</a>
       <a href="#" data-open="privacy">Privacy Policy</a>
@@ -136,12 +140,15 @@
   <section id="admin" class="screen hidden">
     <nav class="admin-nav">
       <div class="logo logo-sm">MANFLIX <small>ADMIN</small></div>
-      <button class="btn btn-ghost btn-sm" id="admin-back">← Back to browsing</button>
+      <div class="top-actions">
+        <button class="lang-btn" type="button" data-lang-toggle>🌐 עברית</button>
+        <button class="btn btn-ghost btn-sm" id="admin-back">← Back to browsing</button>
+      </div>
     </nav>
     <div class="admin-wrap">
-      <div class="stats" id="stats"></div>
+      <div class="stats" id="stats" data-noi18n></div>
 
-      <form id="content-form" class="panel">
+      <form id="content-form" class="panel" novalidate>
         <h2 id="form-title">Upload new content</h2>
         <input type="hidden" name="id" />
         <div class="grid2">
@@ -154,7 +161,7 @@
           </label>
           <label>Title<input name="title" required maxlength="120" /></label>
           <label>Category<input name="category" placeholder="e.g. Action, Comedy, Vlogs" list="cat-list" /></label>
-          <datalist id="cat-list"></datalist>
+          <datalist id="cat-list" data-noi18n></datalist>
           <label>Year<input name="year" type="number" min="1900" max="2100" /></label>
           <label>Duration<input name="duration" placeholder="1h 45m / 12 min" /></label>
           <label>Age rating<input name="age_rating" placeholder="13+" maxlength="5" /></label>
@@ -164,18 +171,18 @@
         <fieldset>
           <legend>Poster / thumbnail</legend>
           <div class="grid2">
-            <label>Upload image<input type="file" name="thumb_file" accept="image/*" /></label>
+            <label>Upload image<span class="file-pick"><input type="file" name="thumb_file" accept="image/*" /><span class="fp-btn">Choose file</span><span class="fp-name" data-noi18n>No file chosen</span></span></label>
             <label>Or image link<input name="thumbnail_url" type="url" placeholder="https://..." /></label>
           </div>
         </fieldset>
 
         <fieldset>
-          <legend>Video</legend>
+          <legend data-i18n="legend_video">Video</legend>
           <div class="grid2">
-            <label>Upload video file<input type="file" name="video_file" accept="video/*" /></label>
+            <label>Upload video file<span class="file-pick"><input type="file" name="video_file" accept="video/*" /><span class="fp-btn">Choose file</span><span class="fp-name" data-noi18n>No file chosen</span></span></label>
             <label>Or link (YouTube / Twitch / mp4 / m3u8)<input name="video_url" type="url" placeholder="Paste a YouTube link – title and poster fill in automatically" /></label>
           </div>
-          <div id="yt-preview" class="yt-preview hidden"></div>
+          <div id="yt-preview" class="yt-preview hidden" data-noi18n></div>
           <p class="hint">For a live stream, paste a YouTube Live, Twitch or HLS (m3u8) link. On the Supabase free plan video files are limited to 50MB – use a link for larger files.</p>
         </fieldset>
 
@@ -184,10 +191,10 @@
           <label class="check"><input type="checkbox" name="is_live" /><span>🔴 On air now (LIVE)</span></label>
           <label class="check"><input type="checkbox" name="coming_soon" /><span>⏳ COMING SOON (not watchable yet)</span></label>
         </div>
-        <label id="release-wrap" class="hidden" style="max-width:260px">Release date (optional)<input type="date" name="release_date" /></label>
+        <label id="release-wrap" class="hidden" style="max-width:260px">Release date (optional)<input type="text" name="release_date" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD, e.g. 2027-03-01" autocomplete="off" /></label>
 
-        <div class="progress hidden" id="upload-progress"><div></div><span></span></div>
-        <p class="form-error" role="alert"></p>
+        <div class="progress hidden" id="upload-progress" data-noi18n><div></div><span></span></div>
+        <p class="form-error" role="alert" data-noi18n></p>
         <div class="form-actions">
           <button type="submit" class="btn btn-red">Publish</button>
           <button type="button" class="btn btn-ghost hidden" id="cancel-edit">Cancel edit</button>
@@ -196,7 +203,7 @@
 
       <div class="panel">
         <h2>All content</h2>
-        <div id="admin-list" class="admin-list"></div>
+        <div id="admin-list" class="admin-list" data-noi18n></div>
       </div>
     </div>
   </section>
@@ -205,16 +212,16 @@
   <div id="detail" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-box detail-box">
       <button class="modal-close" data-close aria-label="Close">✕</button>
-      <div class="detail-top" id="detail-top"></div>
-      <div class="detail-body" id="detail-body"></div>
+      <div class="detail-top" id="detail-top" data-noi18n></div>
+      <div class="detail-body" id="detail-body" data-noi18n></div>
     </div>
   </div>
 
   <!-- ============ PLAYER ============ -->
   <div id="player" class="player hidden">
     <button class="player-back" id="player-back">← Back</button>
-    <div class="player-title" id="player-title"></div>
-    <div class="player-stage" id="player-stage"></div>
+    <div class="player-title" id="player-title" data-noi18n></div>
+    <div class="player-stage" id="player-stage" data-noi18n></div>
     <a class="player-ext hidden" id="player-ext" target="_blank" rel="noopener">▶ Not loading? Open on YouTube</a>
   </div>
 
@@ -222,15 +229,28 @@
   <div id="legal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-box legal-box">
       <button class="modal-close" data-close aria-label="Close">✕</button>
-      <div id="legal-content"></div>
+      <div id="legal-content" data-noi18n></div>
     </div>
   </div>
 
-  <div id="toast" class="toast"></div>
+  <!-- ============ CONFIRM DIALOG ============ -->
+  <div id="ask" class="modal hidden" role="alertdialog" aria-modal="true">
+    <div class="modal-box ask-box">
+      <h3 id="ask-title" data-noi18n></h3>
+      <p>This can't be undone.</p>
+      <div class="form-actions">
+        <button type="button" class="btn btn-red" id="ask-ok">Delete</button>
+        <button type="button" class="btn btn-ghost" id="ask-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" data-noi18n></div>
   <div id="loader" class="loader"><div class="logo">MANFLIX</div></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

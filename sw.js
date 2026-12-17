@@ -1,7 +1,7 @@
 // MANFLIX service worker – makes the site installable and keeps the app shell available offline.
 // Network first (so updates show up right away); the cache is only a fallback.
-const CACHE = "manflix-v1";
-const SHELL = ["./", "index.html", "styles.css", "app.js", "config.js", "install.html", "manifest.webmanifest",
+const CACHE = "manflix-v2";
+const SHELL = ["./", "index.html", "styles.css", "app.js", "config.js", "i18n.js", "install.html", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
 
 self.addEventListener("install", (e) => {

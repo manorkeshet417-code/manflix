@@ -43,7 +43,7 @@
     .card .btn { width: 100%; }
     .steps { margin-top: 22px; display: grid; gap: 14px; }
     .step h3 { font-size: 15px; color: var(--red); margin-bottom: 4px; }
-    .step ol { padding-left: 20px; color: #d6d6d6; font-size: 15px; }
+    .step ol { padding-inline-start: 20px; color: #d6d6d6; font-size: 15px; }
     .step b { color: #fff; }
     .copy { margin-top: 18px; display: flex; gap: 8px; }
     .copy .btn { width: auto; flex: none; }
@@ -60,7 +60,10 @@
 <body>
   <header>
     <a class="wm" href="./">MANFLIX</a>
-    <a class="btn btn-ghost btn-sm" href="./">▶ Open in browser</a>
+    <div style="display:flex;gap:10px;align-items:center">
+      <button class="btn btn-ghost btn-sm" type="button" data-lang-toggle>🌐 עברית</button>
+      <a class="btn btn-ghost btn-sm" href="./">▶ Open in browser</a>
+    </div>
   </header>
 
   <main>
@@ -78,10 +81,10 @@
         <button class="btn btn-red install">⬇ Install on this computer</button>
         <div class="steps">
           <div class="step"><h3>Chrome or Edge</h3><ol>
-            <li>Click <b>Install on this computer</b> above – or the <b>install icon ⊕</b> at the right end of the address bar.</li>
-            <li>Click <b>Install</b>. MANFLIX opens in its own window and gets a desktop / Start menu icon.</li></ol></div>
+            <li data-i18n="inst_d1">Click <b>Install on this computer</b> above – or the <b>install icon ⊕</b> at the right end of the address bar.</li>
+            <li data-i18n="inst_d2">Click <b>Install</b>. MANFLIX opens in its own window and gets a desktop / Start menu icon.</li></ol></div>
           <div class="step"><h3>Safari on Mac</h3><ol>
-            <li>Open the <b>File</b> menu (or Share ⬆) → <b>Add to Dock</b>.</li></ol></div>
+            <li data-i18n="inst_mac">Open the <b>File</b> menu (or Share ⬆) → <b>Add to Dock</b>.</li></ol></div>
         </div>
         <div class="copy"><input readonly class="link" data-hash="desktop" /><button class="btn btn-ghost btn-sm cp">Copy link</button></div>
       </section>
@@ -93,16 +96,16 @@
         <button class="btn btn-red install">⬇ Install on this phone</button>
         <div class="steps">
           <div class="step"><h3>Android (Chrome)</h3><ol>
-            <li>Tap <b>Install on this phone</b> above – or the menu <b>⋮</b> → <b>Install app</b>.</li>
-            <li>Tap <b>Install</b>. MANFLIX appears on your home screen.</li></ol></div>
+            <li data-i18n="inst_a1">Tap <b>Install on this phone</b> above – or the menu <b>⋮</b> → <b>Install app</b>.</li>
+            <li data-i18n="inst_a2">Tap <b>Install</b>. MANFLIX appears on your home screen.</li></ol></div>
           <div class="step"><h3>iPhone / iPad (Safari)</h3><ol>
-            <li>Open this page in <b>Safari</b> and tap <b>Share ⬆</b>.</li>
-            <li>Choose <b>Add to Home Screen</b> → <b>Add</b>.</li></ol></div>
+            <li data-i18n="inst_i1">Open this page in <b>Safari</b> and tap <b>Share ⬆</b>.</li>
+            <li data-i18n="inst_i2">Choose <b>Add to Home Screen</b> → <b>Add</b>.</li></ol></div>
         </div>
         <div class="copy"><input readonly class="link" data-hash="mobile" /><button class="btn btn-ghost btn-sm cp">Copy link</button></div>
       </section>
     </div>
-    <p class="status" id="status"></p>
+    <p class="status" id="status" data-noi18n></p>
 
     <div class="why">
       <div><b>⚡ Opens instantly</b>Its own window and icon, like any app.</div>
@@ -115,7 +118,10 @@
   <footer>© Man Studio · <a href="./">MANFLIX</a></footer>
   <div class="toast" id="toast"></div>
 
+  <script src="i18n.js"></script>
   <script>
+    const T = (s) => (window.I18N ? I18N.t(s) : s);
+    document.addEventListener("manflix:lang", () => { status.textContent = ""; if (standalone) status.textContent = T("✓ MANFLIX is already installed – you're using the app."); });
     const $$ = (s) => document.querySelectorAll(s);
     const status = document.getElementById("status");
     const ua = navigator.userAgent;
@@ -137,23 +143,23 @@
     $$(".cp").forEach((b) => b.onclick = async () => {
       const inp = b.previousElementSibling;
       try { await navigator.clipboard.writeText(inp.value); } catch { inp.select(); document.execCommand("copy"); }
-      toast("Link copied ✓");
+      toast(T("Link copied ✓"));
     });
 
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 
     if (standalone) {
-      status.textContent = "✓ MANFLIX is already installed – you're using the app.";
-      $$(".install").forEach((b) => { b.textContent = "▶ Open MANFLIX"; b.onclick = () => location.href = "./"; });
+      status.textContent = T("✓ MANFLIX is already installed – you're using the app.");
+      $$(".install").forEach((b) => { b.textContent = T("▶ Open MANFLIX"); b.onclick = () => location.href = "./"; });
     }
 
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault(); deferred = e;
-      status.textContent = "Ready to install – one click and you're done.";
+      status.textContent = T("Ready to install – one click and you're done.");
     });
     window.addEventListener("appinstalled", () => {
-      deferred = null; status.textContent = "✓ Installed! Find MANFLIX on your desktop / home screen.";
-      toast("MANFLIX installed ✓");
+      deferred = null; status.textContent = T("✓ Installed! Find MANFLIX on your desktop / home screen.");
+      toast(T("MANFLIX installed ✓"));
     });
 
     $$(".install").forEach((b) => b.addEventListener("click", async () => {
@@ -162,15 +168,15 @@
         deferred.prompt();
         const { outcome } = await deferred.userChoice;
         deferred = null;
-        status.textContent = outcome === "accepted" ? "✓ Installing MANFLIX…" : "Install cancelled – you can try again anytime.";
+        status.textContent = outcome === "accepted" ? T("✓ Installing MANFLIX…") : T("Install cancelled – you can try again anytime.");
         return;
       }
       const card = b.closest(".card");
       card.classList.add("hl");
       card.querySelector(".steps").scrollIntoView({ behavior: "smooth", block: "center" });
       status.textContent = isIOS
-        ? "On iPhone / iPad: tap Share ⬆ in Safari, then “Add to Home Screen”."
-        : "Your browser didn't offer a one-click install – follow the steps in the box (or it's already installed).";
+        ? T("On iPhone / iPad: tap Share ⬆ in Safari, then “Add to Home Screen”.")
+        : T("Your browser didn't offer a one-click install – follow the steps in the box (or it's already installed).");
     }));
   </script>
 </body>
