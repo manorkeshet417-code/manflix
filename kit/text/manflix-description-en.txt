@@ -1,0 +1,54 @@
+MANFLIX – Press Kit
+===================
+
+Name: MANFLIX
+Developer: Man Studio
+Type: Streaming website – movies, videos and live streams
+Platform: Web browser – desktop, tablet and mobile
+Language: English
+Price: Free (account with username, email and password)
+Launch date: December 15, 2026
+URL: https://manorkeshet417-code.github.io/manflix/
+
+
+One-liner
+---------
+MANFLIX is the home of every Man Studio movie, video and live stream – all in one place, with the look and feel of a real streaming service.
+
+
+Short description
+-----------------
+MANFLIX is Man Studio's own streaming service. Sign up for free in under a minute – username, email and password – and get access to everything the studio makes: movies, videos, live streams and a peek at what's coming soon.
+
+
+Full description
+----------------
+MANFLIX is a streaming service built especially for Man Studio, bringing all of the studio's work together in one place.
+
+After a quick sign-up and accepting the terms of use, viewers land on a home screen in the style of the big streaming services: a large featured banner, side-scrolling content rows, "Top 10 on MANFLIX Today", categories, search and "My List".
+
+Live streams carry a red LIVE badge and jump to the top of the page the moment they go on air. Titles that aren't out yet are shown as COMING SOON with a release date, and a "Remind me" button saves them to the viewer's list.
+
+Behind the scenes there is a full admin panel for Man Studio: upload movies and videos from a file or a link, import straight from YouTube (title and poster fill in automatically), start and end a live stream with one click, choose what's featured in the banner, and see viewing stats. Every change reaches viewers instantly, without a refresh.
+
+
+Key features
+------------
+• Free, fast sign-up – username, email and password, plus accepting the terms and privacy policy
+• Sign in with username or email
+• Big-streaming-service design, in English
+• Movies, videos and live streams (YouTube Live, Twitch, HLS)
+• Watch YouTube videos right inside MANFLIX
+• COMING SOON titles with a release date and a "Remind me" button
+• Top 10, categories, search and My List
+• Works on desktop, tablet and phone
+• Admin panel: upload, edit, delete, go live, feature in the banner
+• Real-time updates – new content appears for everyone instantly
+• Content is available to registered members only
+
+
+About the screenshots
+---------------------
+The screenshots in this kit were captured from the live site. Some of the titles and artwork shown are sample content used to illustrate the interface.
+
+© Man Studio

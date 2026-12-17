@@ -2,7 +2,7 @@
 "use strict";
 if (!window.supabase || !window.MANFLIX_CONFIG) {
   document.getElementById("loader").innerHTML =
-    '<div style="text-align:center;padding:20px"><div class="logo">MANFLIX</div><p style="margin-top:16px;color:#ccc">לא הצלחנו להתחבר לשרת. בדקו את חיבור האינטרנט ורעננו את הדף.</p></div>';
+    '<div style="text-align:center;padding:20px"><div class="logo">MANFLIX</div><p style="margin-top:16px;color:#ccc">We couldn\'t reach the server. Check your internet connection and refresh the page.</p></div>';
   return;
 }
 const { SUPABASE_URL, SUPABASE_KEY } = window.MANFLIX_CONFIG;
@@ -12,7 +12,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const state = { user: null, profile: null, content: [], myList: new Set(), tab: "home", query: "", channel: null };
-const KIND = { movie: "סרט", video: "סרטון", live: "שידור חי" };
+const KIND = { movie: "Movie", video: "Video", live: "Live stream" };
 
 /* ---------------- helpers ---------------- */
 function toast(msg, err = false) {
@@ -47,14 +47,14 @@ function thumbHTML(c) {
 }
 function liveNow(c) { return c.kind === "live" && c.is_live && !c.coming_soon; }
 function soon(c) { return !!c.coming_soon; }
-function fmtDate(d) { return d ? new Date(d + "T00:00:00").toLocaleDateString("he-IL", { day: "numeric", month: "long", year: "numeric" }) : ""; }
-function soonText(c) { return c.release_date ? `יוצא ב-${fmtDate(c.release_date)}` : "בקרוב ב-MANFLIX"; }
+function fmtDate(d) { return d ? new Date(d + "T00:00:00").toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" }) : ""; }
+function soonText(c) { return c.release_date ? `Coming ${fmtDate(c.release_date)}` : "Coming soon to MANFLIX"; }
 function primaryBtn(c) {
   if (soon(c)) {
     const inList = state.myList.has(c.id);
-    return `<button class="btn btn-white" data-mylist="${c.id}" data-soon="1">${inList ? "✓ נשמר ברשימה שלי" : "🔔 הזכירו לי"}</button>`;
+    return `<button class="btn btn-white" data-mylist="${c.id}" data-soon="1">${inList ? "✓ Saved to My List" : "🔔 Remind Me"}</button>`;
   }
-  return `<button class="btn btn-white" data-play="${c.id}">▶ ${liveNow(c) ? "צפייה בשידור" : "הפעלה"}</button>`;
+  return `<button class="btn btn-white" data-play="${c.id}">▶ ${liveNow(c) ? "Watch Live" : "Play"}</button>`;
 }
 
 /* ---------------- auth ---------------- */
@@ -69,21 +69,21 @@ $("#signup-form").addEventListener("submit", async (e) => {
   const f = e.target, err = $(".form-error", f), btn = $("button[type=submit]", f);
   const username = f.username.value.trim(), email = f.email.value.trim(), password = f.password.value;
   err.textContent = "";
-  if (username.length < 2) return (err.textContent = "שם המשתמש חייב להכיל לפחות 2 תווים");
-  if (!/^\S+@\S+\.\S+$/.test(email)) return (err.textContent = "כתובת אימייל לא תקינה");
-  if (password.length < 6) return (err.textContent = "הסיסמה חייבת להכיל לפחות 6 תווים");
-  if (!f.terms.checked) return (err.textContent = "יש לאשר את תנאי השימוש ומדיניות הפרטיות כדי להירשם");
+  if (username.length < 2) return (err.textContent = "Username must be at least 2 characters");
+  if (!/^\S+@\S+\.\S+$/.test(email)) return (err.textContent = "Please enter a valid email address");
+  if (password.length < 6) return (err.textContent = "Password must be at least 6 characters");
+  if (!f.terms.checked) return (err.textContent = "You must accept the Terms of Use and Privacy Policy to sign up");
   btn.disabled = true;
   try {
     const { data: free, error: e1 } = await sb.rpc("username_available", { name: username });
     if (e1) throw e1;
-    if (!free) throw new Error("שם המשתמש הזה תפוס או שמור – בחרו שם אחר");
+    if (!free) throw new Error("That username is taken or reserved – please choose another");
     const { data, error } = await sb.auth.signUp({
       email, password,
       options: { data: { username, accepted_terms: true }, ...(location.protocol.startsWith("http") ? { emailRedirectTo: location.origin + location.pathname } : {}) },
     });
     if (error) throw error;
-    if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error("האימייל הזה כבר רשום. נסו להתחבר.");
+    if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error("This email is already registered. Try signing in.");
     if (!data.session) authView("confirm");
     f.reset(); resetEyes(f);
   } catch (ex) {
@@ -96,7 +96,7 @@ $("#login-form").addEventListener("submit", async (e) => {
   const f = e.target, err = $(".form-error", f), btn = $("button[type=submit]", f);
   const identifier = f.identifier.value.trim(), password = f.password.value;
   err.textContent = "";
-  if (!identifier || !password) return (err.textContent = "יש למלא שם משתמש/אימייל וסיסמה");
+  if (!identifier || !password) return (err.textContent = "Please enter your username/email and password");
   btn.disabled = true;
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/login`, {
@@ -118,14 +118,14 @@ function resetEyes(f) { $$(".eye", f).forEach((b) => { b.classList.remove("on");
 
 function translateErr(m = "") {
   const s = m.toLowerCase();
-  if (s.includes("invalid_credentials") || s.includes("invalid login")) return "שם משתמש/אימייל או סיסמה שגויים";
-  if (s.includes("email_not_confirmed") || s.includes("not confirmed")) return "צריך לאמת את האימייל לפני הכניסה – בדקו את תיבת הדואר";
-  if (s.includes("already registered")) return "האימייל הזה כבר רשום. נסו להתחבר.";
-  if (s.includes("sending confirmation") || s.includes("email rate")) return "השרת לא הצליח לשלוח מייל אימות (מגבלת מיילים). נסו שוב מאוחר יותר.";
-  if (s.includes("rate limit") || s.includes("security purposes")) return "יותר מדי ניסיונות. נסו שוב בעוד דקה.";
-  if (s.includes("database error")) return "שם המשתמש תפוס או לא תקין";
-  if (s.includes("password")) return "הסיסמה חלשה מדי – נסו סיסמה ארוכה יותר";
-  return m || "משהו השתבש, נסו שוב";
+  if (s.includes("invalid_credentials") || s.includes("invalid login")) return "Incorrect username/email or password";
+  if (s.includes("email_not_confirmed") || s.includes("not confirmed")) return "Please confirm your email before signing in – check your inbox";
+  if (s.includes("already registered")) return "This email is already registered. Try signing in.";
+  if (s.includes("sending confirmation") || s.includes("email rate")) return "We couldn't send the confirmation email (email limit reached). Please try again later.";
+  if (s.includes("rate limit") || s.includes("security purposes")) return "Too many attempts. Please try again in a minute.";
+  if (s.includes("database error")) return "That username is taken or not allowed";
+  if (s.includes("password")) return "Password is too weak – try a longer one";
+  return m || "Something went wrong, please try again";
 }
 
 $("#logout-btn").addEventListener("click", () => sb.auth.signOut());
@@ -133,7 +133,7 @@ $("#logout-btn").addEventListener("click", () => sb.auth.signOut());
 /* ---------------- data ---------------- */
 async function loadContent() {
   const { data, error } = await sb.from("content").select("*").order("created_at", { ascending: false });
-  if (error) { toast("שגיאה בטעינת התוכן", true); console.error(error); return; }
+  if (error) { toast("Couldn't load content", true); console.error(error); return; }
   state.content = data;
   const { data: list } = await sb.from("my_list").select("content_id");
   state.myList = new Set((list || []).map((r) => r.content_id));
@@ -165,7 +165,7 @@ function renderBrowse() {
   const p = state.profile;
   $("#avatar").textContent = (p?.username || "M").trim()[0].toUpperCase();
   $("#pm-name").textContent = p?.username || "";
-  $("#pm-role").textContent = p?.is_admin ? "👑 מנהל/ת MANFLIX" : "מנוי/ה פעיל/ה";
+  $("#pm-role").textContent = p?.is_admin ? "👑 MANFLIX Admin" : "Active member";
   $("#admin-btn").classList.toggle("hidden", !p?.is_admin);
   $("#nav").classList.toggle("has-live", state.content.some(liveNow));
   $$(".nav-links li").forEach((li) => li.classList.toggle("active", li.dataset.tab === state.tab));
@@ -181,35 +181,35 @@ function renderBrowse() {
 
   if (!list.length) {
     rows.innerHTML = `<div class="empty-state">${
-      state.query ? `<h2>לא נמצאו תוצאות ל"${esc(state.query)}"</h2>`
-      : state.tab === "mylist" ? `<h2>הרשימה שלך ריקה</h2><p>לחצו על ＋ בכל כותר כדי להוסיף אותו לכאן.</p>`
-      : `<h2>עוד אין כאן תוכן</h2><p>${p?.is_admin ? "לחצו על ⚙ ניהול כדי להעלות את הסרט, הסרטון או השידור הראשון." : "Man Studio מכינים תוכן חדש – חזרו בקרוב!"}</p>`
+      state.query ? `<h2>No results for "${esc(state.query)}"</h2>`
+      : state.tab === "mylist" ? `<h2>Your list is empty</h2><p>Tap ＋ on any title to add it here.</p>`
+      : `<h2>Nothing here yet</h2><p>${p?.is_admin ? "Click ⚙ Admin to upload your first movie, video or live stream." : "Man Studio is preparing new content – check back soon!"}</p>`
     }</div>`;
     return;
   }
 
   if (state.query || state.tab === "mylist") {
-    addRow(rows, state.query ? `תוצאות חיפוש` : "הרשימה שלי", list);
+    addRow(rows, state.query ? `Search results` : "My List", list);
     return;
   }
 
   const lives = list.filter(liveNow);
-  if (lives.length) addRow(rows, "🔴 משודר עכשיו", lives);
+  if (lives.length) addRow(rows, "🔴 Live Now", lives);
   const upcoming = list.filter(soon).sort((a, b) => (a.release_date || "9999").localeCompare(b.release_date || "9999"));
-  if (upcoming.length) addRow(rows, "⏳ בקרוב ב-MANFLIX", upcoming);
+  if (upcoming.length) addRow(rows, "⏳ Coming Soon to MANFLIX", upcoming);
   const avail = list.filter((c) => !soon(c));
   if (state.tab === "home") {
     const top = [...avail].sort((a, b) => b.views - a.views).slice(0, 10);
-    if (top.length >= 3) addRow(rows, "10 המובילים ב-MANFLIX היום", top, true);
-    addRow(rows, "חדש ב-MANFLIX", avail.slice(0, 20));
+    if (top.length >= 3) addRow(rows, "Top 10 on MANFLIX Today", top, true);
+    addRow(rows, "New on MANFLIX", avail.slice(0, 20));
     const movies = avail.filter((c) => c.kind === "movie"), vids = avail.filter((c) => c.kind === "video");
-    if (movies.length) addRow(rows, "סרטים", movies);
-    if (vids.length) addRow(rows, "סרטונים", vids);
+    if (movies.length) addRow(rows, "Movies", movies);
+    if (vids.length) addRow(rows, "Videos", vids);
     const pastLive = avail.filter((c) => c.kind === "live" && !c.is_live);
-    if (pastLive.length) addRow(rows, "שידורים קודמים", pastLive);
+    if (pastLive.length) addRow(rows, "Past Streams", pastLive);
   }
   const cats = {};
-  avail.forEach((c) => { const k = (c.category || "כללי").trim(); (cats[k] ||= []).push(c); });
+  avail.forEach((c) => { const k = (c.category || "General").trim(); (cats[k] ||= []).push(c); });
   Object.entries(cats).forEach(([cat, items]) => {
     if (state.tab !== "home" || Object.keys(cats).length > 1) addRow(rows, cat, items);
   });
@@ -221,7 +221,7 @@ function renderHero(c) {
   if (!c) {
     h.className = "hero empty";
     h.style.backgroundImage = "";
-    h.innerHTML = `<div class="hero-content"><div class="hero-badge"><b>M</b> MAN STUDIO</div><h1>ברוכים הבאים ל-MANFLIX</h1><p>הבית של כל הסרטים, הסרטונים והשידורים החיים של Man Studio.</p></div>`;
+    h.innerHTML = `<div class="hero-content"><div class="hero-badge"><b>M</b> MAN STUDIO</div><h1>Welcome to MANFLIX</h1><p>The home of every Man Studio movie, video and live stream.</p></div>`;
     return;
   }
   h.className = "hero";
@@ -232,7 +232,7 @@ function renderHero(c) {
     <p>${esc(c.description)}</p>
     <div class="hero-actions">
       ${primaryBtn(c)}
-      <button class="btn btn-gray" data-info="${c.id}">ⓘ מידע נוסף</button>
+      <button class="btn btn-gray" data-info="${c.id}">ⓘ More Info</button>
     </div></div>`;
 }
 
@@ -241,9 +241,9 @@ function addRow(parent, title, items, top10 = false) {
   const row = document.createElement("section");
   row.className = "row" + (top10 ? " top10" : "");
   row.innerHTML = `<h3>${esc(title)}</h3><div class="row-wrap">
-    <button class="row-arrow prev" aria-label="הקודם">‹</button>
+    <button class="row-arrow prev" aria-label="Previous">‹</button>
     <div class="row-track"></div>
-    <button class="row-arrow next" aria-label="הבא">›</button></div>`;
+    <button class="row-arrow next" aria-label="Next">›</button></div>`;
   const track = $(".row-track", row);
   items.forEach((c, i) => {
     const card = document.createElement("div");
@@ -256,8 +256,8 @@ function addRow(parent, title, items, top10 = false) {
     track.appendChild(card);
   });
   const step = () => track.clientWidth * 0.85;
-  $(".prev", row).onclick = () => track.scrollBy({ left: step() });
-  $(".next", row).onclick = () => track.scrollBy({ left: -step() });
+  $(".prev", row).onclick = () => track.scrollBy({ left: -step() });
+  $(".next", row).onclick = () => track.scrollBy({ left: step() });
   parent.appendChild(row);
 }
 
@@ -270,18 +270,18 @@ function openDetail(id) {
   top.style.backgroundImage = posterOf(c) ? `url("${encodeURI(posterOf(c))}")` : "radial-gradient(ellipse at 70% 30%, rgba(229,9,20,.45), transparent 60%)";
   top.innerHTML = `<div><h2>${esc(c.title)}</h2><div class="detail-actions">
       ${primaryBtn(c)}
-      ${soon(c) ? "" : `<button class="round" data-mylist="${c.id}" title="${inList ? "הסרה מהרשימה שלי" : "הוספה לרשימה שלי"}">${inList ? "✓" : "＋"}</button>`}
+      ${soon(c) ? "" : `<button class="round" data-mylist="${c.id}" title="${inList ? "Remove from My List" : "Add to My List"}">${inList ? "✓" : "＋"}</button>`}
     </div></div>`;
   $("#detail-body").innerHTML = `<div>
-      ${soon(c) ? `<div class="soon-date">⏳ ${esc(soonText(c))}</div>` : ""}<div class="meta">${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : '<span class="match">חדש</span>'}
+      ${soon(c) ? `<div class="soon-date">⏳ ${esc(soonText(c))}</div>` : ""}<div class="meta">${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : '<span class="match">New</span>'}
         ${c.year ? `<span>${esc(c.year)}</span>` : ""}${c.age_rating ? `<span class="age">${esc(c.age_rating)}</span>` : ""}
         ${c.duration ? `<span>${esc(c.duration)}</span>` : ""}<span class="hd">HD</span></div>
-      <p>${esc(c.description) || "אין תיאור."}</p></div>
+      <p>${esc(c.description) || "No description."}</p></div>
     <div class="side-info">
-      <div>סוג: <span>${esc(KIND[c.kind])}</span></div>
-      <div>קטגוריה: <span>${esc(c.category || "כללי")}</span></div>
-      <div>הפקה: <span>Man Studio</span></div>
-      <div>צפיות: <span>${c.views.toLocaleString("he-IL")}</span></div></div>`;
+      <div>Type: <span>${esc(KIND[c.kind])}</span></div>
+      <div>Category: <span>${esc(c.category || "General")}</span></div>
+      <div>Produced by: <span>Man Studio</span></div>
+      <div>Views: <span>${c.views.toLocaleString("en-US")}</span></div></div>`;
   $("#detail").classList.remove("hidden");
 }
 
@@ -289,10 +289,10 @@ async function toggleMyList(id, btn) {
   const has = state.myList.has(id);
   const q = has ? sb.from("my_list").delete().eq("content_id", id) : sb.from("my_list").insert({ content_id: id });
   const { error } = await q;
-  if (error) return toast("לא הצלחנו לעדכן את הרשימה", true);
+  if (error) return toast("Couldn't update your list", true);
   has ? state.myList.delete(id) : state.myList.add(id);
-  if (btn) btn.textContent = btn.dataset.soon ? (has ? "🔔 הזכירו לי" : "✓ נשמר ברשימה שלי") : has ? "＋" : "✓";
-  toast(has ? "הוסר מהרשימה שלי" : btn?.dataset.soon ? "🔔 נשמר! תמצאו אותו ב'הרשימה שלי' כשייצא" : "נוסף לרשימה שלי");
+  if (btn) btn.textContent = btn.dataset.soon ? (has ? "🔔 Remind Me" : "✓ Saved to My List") : has ? "＋" : "✓";
+  toast(has ? "Removed from My List" : btn?.dataset.soon ? "🔔 Saved! You'll find it in My List when it's out" : "Added to My List");
   if (state.tab === "mylist") renderBrowse();
 }
 
@@ -345,10 +345,10 @@ function parseSource(url) {
 async function play(id) {
   const c = state.content.find((x) => x.id === id);
   if (!c) return;
-  if (soon(c)) return toast(`⏳ ${soonText(c)} – עדיין לא ניתן לצפות`);
+  if (soon(c)) return toast(`⏳ ${soonText(c)} – not available to watch yet`);
   $("#detail").classList.add("hidden");
   const stage = $("#player-stage");
-  stage.innerHTML = `<p class="player-msg">טוען...</p>`;
+  stage.innerHTML = `<p class="player-msg">Loading...</p>`;
   $("#player-title").textContent = c.title;
   $("#player").classList.remove("hidden");
   document.body.style.overflow = "hidden";
@@ -357,11 +357,11 @@ async function play(id) {
   let src = null;
   if (c.video_path) {
     const { data, error } = await sb.storage.from("videos").createSignedUrl(c.video_path, 60 * 60 * 6);
-    if (error) { stage.innerHTML = `<p class="player-msg">לא ניתן לטעון את הווידאו.</p>`; return; }
+    if (error) { stage.innerHTML = `<p class="player-msg">Couldn't load the video.</p>`; return; }
     src = { type: "video", src: data.signedUrl };
   } else if (c.video_url) src = parseSource(c.video_url);
 
-  if (!src) { stage.innerHTML = `<p class="player-msg">${c.kind === "live" ? "השידור עוד לא התחיל – חזרו בקרוב!" : "לכותר הזה עוד אין וידאו."}</p>`; return; }
+  if (!src) { stage.innerHTML = `<p class="player-msg">${c.kind === "live" ? "The stream hasn't started yet – check back soon!" : "This title doesn't have a video yet."}</p>`; return; }
 
   const ext = $("#player-ext");
   ext.classList.toggle("hidden", !src.yt);
@@ -400,9 +400,9 @@ async function renderAdmin() {
   const { count: users } = await sb.from("profiles").select("*", { count: "exact", head: true });
   const views = list.reduce((s, c) => s + (c.views || 0), 0);
   $("#stats").innerHTML = [
-    ["מנויים רשומים", users ?? "–", "red"], ["סרטים", list.filter((c) => c.kind === "movie").length],
-    ["סרטונים", list.filter((c) => c.kind === "video").length], ["שידורים חיים", list.filter((c) => c.kind === "live").length],
-    ["סה״כ צפיות", views.toLocaleString("he-IL")],
+    ["Registered members", users ?? "–", "red"], ["Movies", list.filter((c) => c.kind === "movie").length],
+    ["Videos", list.filter((c) => c.kind === "video").length], ["Live streams", list.filter((c) => c.kind === "live").length],
+    ["Total views", views.toLocaleString("en-US")],
   ].map(([l, v, cls]) => `<div class="stat ${cls || ""}"><b>${v}</b><span>${l}</span></div>`).join("");
 
   $("#cat-list").innerHTML = [...new Set(list.map((c) => c.category).filter(Boolean))].map((c) => `<option value="${esc(c)}">`).join("");
@@ -410,14 +410,14 @@ async function renderAdmin() {
     <div class="admin-item">
       <div class="thumb" style="${posterOf(c) ? `background-image:url('${encodeURI(posterOf(c))}')` : ""}">${posterOf(c) ? "" : "🎞"}</div>
       <div><h4>${esc(c.title)} ${liveNow(c) ? '<span class="badge-live" style="position:static;display:inline-flex">LIVE</span>' : ""}</h4>
-        <p>${esc(KIND[c.kind])} · ${esc(c.category || "כללי")} · ${c.views} צפיות ${c.featured ? "· ⭐ באנר" : ""} ${soon(c) ? `· ⏳ COMING SOON${c.release_date ? " (" + esc(fmtDate(c.release_date)) + ")" : ""}` : ""} ${c.video_path ? "· 📁 קובץ" : c.video_url && ytInfo(c.video_url) ? "· ▶ YouTube" : c.video_url ? "· 🔗 קישור" : "· ⚠ אין וידאו"}</p></div>
+        <p>${esc(KIND[c.kind])} · ${esc(c.category || "General")} · ${c.views} views ${c.featured ? "· ⭐ Banner" : ""} ${soon(c) ? `· ⏳ COMING SOON${c.release_date ? " (" + esc(fmtDate(c.release_date)) + ")" : ""}` : ""} ${c.video_path ? "· 📁 File" : c.video_url && ytInfo(c.video_url) ? "· ▶ YouTube" : c.video_url ? "· 🔗 Link" : "· ⚠ No video"}</p></div>
       <div class="acts">
-        ${c.kind === "live" ? `<button data-act="live" data-id="${c.id}" class="${c.is_live ? "on" : ""}">${c.is_live ? "⏹ סיום שידור" : "🔴 התחלת שידור"}</button>` : ""}
-        <button data-act="soon" data-id="${c.id}" class="${soon(c) ? "on" : ""}">${soon(c) ? "🚀 שחרור לצפייה" : "⏳ COMING SOON"}</button>
-        <button data-act="feat" data-id="${c.id}">${c.featured ? "הסרה מבאנר" : "⭐ לבאנר"}</button>
-        <button data-act="edit" data-id="${c.id}">✏ עריכה</button>
-        <button data-act="del" data-id="${c.id}" class="del">🗑 מחיקה</button>
-      </div></div>`).join("") : `<p class="hint">עדיין לא הועלה תוכן.</p>`;
+        ${c.kind === "live" ? `<button data-act="live" data-id="${c.id}" class="${c.is_live ? "on" : ""}">${c.is_live ? "⏹ End stream" : "🔴 Go live"}</button>` : ""}
+        <button data-act="soon" data-id="${c.id}" class="${soon(c) ? "on" : ""}">${soon(c) ? "🚀 Release now" : "⏳ COMING SOON"}</button>
+        <button data-act="feat" data-id="${c.id}">${c.featured ? "Unfeature" : "⭐ Feature"}</button>
+        <button data-act="edit" data-id="${c.id}">✏ Edit</button>
+        <button data-act="del" data-id="${c.id}" class="del">🗑 Delete</button>
+      </div></div>`).join("") : `<p class="hint">No content uploaded yet.</p>`;
 }
 
 $("#admin-list").addEventListener("click", async (e) => {
@@ -427,19 +427,19 @@ $("#admin-list").addEventListener("click", async (e) => {
   if (!c) return;
   if (b.dataset.act === "edit") return fillForm(c);
   if (b.dataset.act === "del") {
-    if (!confirm(`למחוק את "${c.title}" לצמיתות?`)) return;
+    if (!confirm(`Permanently delete "${c.title}"?`)) return;
     const { error } = await sb.from("content").delete().eq("id", c.id);
-    if (error) return toast("המחיקה נכשלה", true);
+    if (error) return toast("Delete failed", true);
     if (c.video_path) sb.storage.from("videos").remove([c.video_path]);
     const poster = posterPath(c.thumbnail_url);
     if (poster) sb.storage.from("posters").remove([poster]);
-    toast("נמחק");
+    toast("Deleted");
   } else {
     const act = b.dataset.act;
     const patch = act === "live" ? { is_live: !c.is_live } : act === "soon" ? { coming_soon: !c.coming_soon } : { featured: !c.featured };
     const { error } = await sb.from("content").update(patch).eq("id", c.id);
-    if (error) return toast("העדכון נכשל", true);
-    toast(act === "live" ? (patch.is_live ? "🔴 השידור באוויר!" : "השידור הסתיים") : act === "soon" ? (patch.coming_soon ? "⏳ סומן כ-COMING SOON" : "🚀 שוחרר לצפייה!") : "עודכן");
+    if (error) return toast("Update failed", true);
+    toast(act === "live" ? (patch.is_live ? "🔴 You're live!" : "Stream ended") : act === "soon" ? (patch.coming_soon ? "⏳ Marked as COMING SOON" : "🚀 Released!") : "Updated");
   }
   await loadContent(); renderAdmin();
 });
@@ -455,17 +455,17 @@ function fillForm(c) {
   ["id", "title", "description", "kind", "category", "year", "duration", "age_rating", "thumbnail_url", "video_url", "release_date"].forEach((k) => (f[k].value = c[k] ?? ""));
   f.featured.checked = c.featured; f.is_live.checked = c.is_live; f.coming_soon.checked = c.coming_soon;
   $("#release-wrap").classList.toggle("hidden", !c.coming_soon);
-  $("#form-title").textContent = `עריכה: ${c.title}`;
+  $("#form-title").textContent = `Edit: ${c.title}`;
   $("#cancel-edit").classList.remove("hidden");
-  $("button[type=submit]", f).textContent = "שמירת שינויים";
+  $("button[type=submit]", f).textContent = "Save changes";
   f.scrollIntoView({ behavior: "smooth" });
 }
 function resetForm() {
   const f = $("#content-form");
   f.reset(); f.id.value = ""; $("#release-wrap").classList.add("hidden"); $("#yt-preview").classList.add("hidden");
-  $("#form-title").textContent = "העלאת תוכן חדש";
+  $("#form-title").textContent = "Upload new content";
   $("#cancel-edit").classList.add("hidden");
-  $("button[type=submit]", f).textContent = "פרסום";
+  $("button[type=submit]", f).textContent = "Publish";
   $(".form-error", f).textContent = "";
 }
 $("#cancel-edit").onclick = resetForm;
@@ -486,7 +486,7 @@ async function onVideoUrl() {
   if (!yt) { box.classList.add("hidden"); return; }
   const my = ++ytReq;
   box.classList.remove("hidden");
-  box.innerHTML = `<img src="${ytThumb(yt.id)}" alt=""><div><span class="yt-tag">YouTube</span><b>טוען פרטים מיוטיוב...</b></div>`;
+  box.innerHTML = `<img src="${ytThumb(yt.id)}" alt=""><div><span class="yt-tag">YouTube</span><b>Loading details from YouTube...</b></div>`;
   let meta = null;
   try {
     const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/watch?v=" + yt.id)}`);
@@ -498,8 +498,8 @@ async function onVideoUrl() {
   if (!f.thumbnail_url.value.trim() && !f.thumb_file.files.length) f.thumbnail_url.value = thumb;
   if (yt.live) { f.kind.value = "live"; f.is_live.checked = true; }
   box.innerHTML = `<img src="${esc(thumb)}" alt=""><div><span class="yt-tag">YouTube</span>
-    <b>${esc(meta?.title || "סרטון YouTube")}</b>
-    <small>${meta ? `ערוץ: ${esc(meta.author_name)} · ` : ""}${meta ? "הכותרת והתמונה מולאו אוטומטית" : "לא הצלחנו לקרוא את הפרטים – ייתכן שהסרטון פרטי או שהטמעה חסומה בו"}</small></div>`;
+    <b>${esc(meta?.title || "YouTube video")}</b>
+    <small>${meta ? `Channel: ${esc(meta.author_name)} · ` : ""}${meta ? "Title and poster filled in automatically" : "Couldn't read the details – the video may be private or block embedding"}</small></div>`;
 }
 $("#content-form").video_url.addEventListener("input", () => { clearTimeout(onVideoUrl._t); onVideoUrl._t = setTimeout(onVideoUrl, 350); });
 $("#content-form").coming_soon.addEventListener("change", (e) => $("#release-wrap").classList.toggle("hidden", !e.target.checked));
@@ -527,14 +527,14 @@ $("#content-form").addEventListener("submit", async (e) => {
   const prog = $("#upload-progress"), bar = $("div", prog), lbl = $("span", prog);
   err.textContent = "";
   const title = f.title.value.trim();
-  if (!title) return (err.textContent = "חובה להזין כותרת");
+  if (!title) return (err.textContent = "Title is required");
   const videoFile = f.video_file.files[0], thumbFile = f.thumb_file.files[0];
-  if (videoFile && videoFile.size > 50 * 1024 * 1024) return (err.textContent = "קובץ הווידאו גדול מ-50MB. העלו קובץ קטן יותר או השתמשו בקישור.");
-  if (f.video_url.value && !parseSource(f.video_url.value)) return (err.textContent = "קישור הווידאו לא תקין");
+  if (videoFile && videoFile.size > 50 * 1024 * 1024) return (err.textContent = "The video file is over 50MB. Upload a smaller file or use a link.");
+  if (f.video_url.value && !parseSource(f.video_url.value)) return (err.textContent = "That video link isn't valid");
 
   const editing = f.id.value ? state.content.find((c) => c.id === f.id.value) : null;
   const row = {
-    title, description: f.description.value.trim(), kind: f.kind.value, category: f.category.value.trim() || "כללי",
+    title, description: f.description.value.trim(), kind: f.kind.value, category: f.category.value.trim() || "General",
     year: f.year.value ? +f.year.value : null, duration: f.duration.value.trim() || null, age_rating: f.age_rating.value.trim(),
     thumbnail_url: f.thumbnail_url.value.trim() || null, video_url: f.video_url.value.trim() || null,
     featured: f.featured.checked, is_live: f.kind.value === "live" && f.is_live.checked && !f.coming_soon.checked,
@@ -554,7 +554,7 @@ $("#content-form").addEventListener("submit", async (e) => {
     if (videoFile) {
       const p = `${state.user.id}/${safeName(videoFile.name)}`;
       prog.classList.remove("hidden");
-      await uploadWithProgress("videos", p, videoFile, (r) => { bar.style.width = `${Math.round(r * 100)}%`; lbl.textContent = `מעלה וידאו... ${Math.round(r * 100)}%`; });
+      await uploadWithProgress("videos", p, videoFile, (r) => { bar.style.width = `${Math.round(r * 100)}%`; lbl.textContent = `Uploading video... ${Math.round(r * 100)}%`; });
       row.video_path = p; row.video_url = null;
     }
     if (editing && editing.video_path && editing.video_path !== row.video_path) sb.storage.from("videos").remove([editing.video_path]);
@@ -562,12 +562,12 @@ $("#content-form").addEventListener("submit", async (e) => {
       ? await sb.from("content").update(row).eq("id", editing.id)
       : await sb.from("content").insert({ ...row, created_by: state.user.id });
     if (error) throw error;
-    toast(editing ? "השינויים נשמרו ✓" : "פורסם ב-MANFLIX ✓");
+    toast(editing ? "Changes saved ✓" : "Published on MANFLIX ✓");
     resetForm();
     await loadContent(); renderAdmin();
   } catch (ex) {
     console.error(ex);
-    err.textContent = "השמירה נכשלה: " + (ex.message || ex);
+    err.textContent = "Save failed: " + (ex.message || ex);
   } finally {
     btn.disabled = false;
     prog.classList.add("hidden"); bar.style.width = "0";
@@ -579,19 +579,19 @@ $("#admin-back").onclick = () => { show("browse"); renderBrowse(); };
 
 /* ---------------- legal ---------------- */
 const LEGAL = {
-  terms: `<h2>תנאי שימוש – MANFLIX</h2><p class="upd">עודכן לאחרונה: דצמבר 2026</p>
-    <h3>1. כללי</h3><p>MANFLIX הוא שירות צפייה של Man Studio. ההרשמה והשימוש באתר מהווים הסכמה לתנאים אלה.</p>
-    <h3>2. המנוי</h3><ul><li>כדי לצפות בתוכן יש ליצור מנוי עם שם משתמש, אימייל וסיסמה.</li><li>המנוי אישי – אין להעביר או לשתף אותו.</li><li>את/ה אחראי/ת לשמירה על סודיות הסיסמה.</li></ul>
-    <h3>3. כללי התנהגות</h3><ul><li>אסור להוריד, להעתיק, להקליט או להפיץ מחדש תוכן מהאתר.</li><li>אסור לבחור שם משתמש פוגעני או להתחזות לאחרים (כולל ל-Man Studio).</li><li>אסור לנסות לפרוץ, לעקוף הגבלות או לפגוע בפעילות האתר.</li></ul>
-    <h3>4. זכויות יוצרים</h3><p>כל התכנים באתר שייכים ל-Man Studio או מוצגים ברשות, ומוגנים בזכויות יוצרים.</p>
-    <h3>5. הפסקת שירות</h3><p>Man Studio רשאית לחסום או למחוק מנוי שמפר את הכללים, ולשנות או להפסיק את השירות בכל עת.</p>
-    <h3>6. אחריות</h3><p>השירות ניתן כפי שהוא (AS IS), ללא התחייבות לזמינות רציפה.</p>`,
-  privacy: `<h2>מדיניות פרטיות – MANFLIX</h2><p class="upd">עודכן לאחרונה: דצמבר 2026</p>
-    <h3>איזה מידע אנחנו שומרים</h3><ul><li>שם משתמש וכתובת אימייל שהזנת בהרשמה.</li><li>סיסמה – נשמרת מוצפנת בלבד ואיננו יכולים לראות אותה.</li><li>"הרשימה שלי" ומונה צפיות כללי לכל כותר.</li></ul>
-    <h3>למה</h3><p>כדי לנהל את המנוי, לאפשר כניסה, ולהציג לך את התוכן והרשימה שלך.</p>
-    <h3>שיתוף מידע</h3><p>איננו מוכרים או משתפים את המידע שלך עם צד שלישי. המידע מאוחסן אצל ספק התשתית Supabase.</p>
-    <h3>מחיקת מידע</h3><p>ניתן לבקש מ-Man Studio למחוק את המנוי וכל המידע הקשור אליו בכל עת.</p>
-    <h3>עוגיות</h3><p>האתר שומר בדפדפן רק את נתוני ההתחברות שלך כדי שלא תצטרך/י להתחבר כל פעם.</p>`,
+  terms: `<h2>Terms of Use – MANFLIX</h2><p class="upd">Last updated: December 2026</p>
+    <h3>1. General</h3><p>MANFLIX is a streaming service by Man Studio. By signing up and using the site you agree to these terms.</p>
+    <h3>2. Your membership</h3><ul><li>To watch content you need an account with a username, email and password.</li><li>Your membership is personal – don't transfer or share it.</li><li>You are responsible for keeping your password secret.</li></ul>
+    <h3>3. Rules of conduct</h3><ul><li>Don't download, copy, record or redistribute content from the site.</li><li>Don't choose an offensive username or impersonate others (including Man Studio).</li><li>Don't try to hack, bypass restrictions or disrupt the site.</li></ul>
+    <h3>4. Copyright</h3><p>All content on the site belongs to Man Studio or is shown with permission, and is protected by copyright.</p>
+    <h3>5. Ending the service</h3><p>Man Studio may block or delete accounts that break the rules, and may change or stop the service at any time.</p>
+    <h3>6. Liability</h3><p>The service is provided "as is", with no guarantee of continuous availability.</p>`,
+  privacy: `<h2>Privacy Policy – MANFLIX</h2><p class="upd">Last updated: December 2026</p>
+    <h3>What we store</h3><ul><li>The username and email address you entered when signing up.</li><li>Your password – stored encrypted only; we can't see it.</li><li>Your "My List" and an overall view count per title.</li></ul>
+    <h3>Why</h3><p>To manage your membership, let you sign in, and show you the content and your list.</p>
+    <h3>Sharing</h3><p>We don't sell or share your information with third parties. Data is stored with our infrastructure provider, Supabase.</p>
+    <h3>Deleting your data</h3><p>You can ask Man Studio to delete your account and all related data at any time.</p>
+    <h3>Cookies</h3><p>The site only stores your sign-in data in your browser so you don't have to sign in every time.</p>`,
 };
 
 /* ---------------- global events ---------------- */
@@ -603,7 +603,7 @@ document.addEventListener("click", (e) => {
     inp.type = showIt ? "text" : "password";
     inp.classList.add("pw");
     eye.classList.toggle("on", showIt);
-    eye.title = eye.ariaLabel = showIt ? "הסתרת הסיסמה" : "הצגת הסיסמה";
+    eye.title = eye.ariaLabel = showIt ? "Hide password" : "Show password";
     inp.focus();
     return;
   }
@@ -644,7 +644,7 @@ async function onSession(session) {
   await loadContent();
   subscribeRealtime();
   show("browse"); renderBrowse();
-  if (state.profile?.is_admin) toast(`👑 ברוך הבא, ${state.profile.username} – מצב מנהל פעיל`);
+  if (state.profile?.is_admin) toast(`👑 Welcome, ${state.profile.username} – admin mode on`);
 }
 
 let lastUid;
@@ -653,8 +653,13 @@ sb.auth.onAuthStateChange((event, session) => {
   if (event === "TOKEN_REFRESHED" || (uid === lastUid && event !== "INITIAL_SESSION")) return;
   lastUid = uid;
   setTimeout(async () => {
-    try { await onSession(session); } catch (ex) { console.error(ex); toast("שגיאה בטעינה", true); }
+    try { await onSession(session); } catch (ex) { console.error(ex); toast("Loading error", true); }
     $("#loader").classList.add("done");
   }, 0);
 });
 })();
+
+// installable app (PWA)
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch((e) => console.warn("SW", e)));
+}

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Get the MANFLIX app</title>
+  <meta name="description" content="Install MANFLIX on your computer or phone – movies, videos and live streams from Man Studio." />
+  <meta property="og:title" content="Get the MANFLIX app" />
+  <meta property="og:description" content="Install MANFLIX on your computer or phone." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" type="image/png" href="icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="MANFLIX" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Heebo:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root { --red: #e50914; --panel: #1c1c1c; --line: #2c2c2c; --muted: #a3a3a3; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { min-height: 100vh; color: #fff; font-family: "Heebo", system-ui, sans-serif; line-height: 1.6;
+      background: radial-gradient(ellipse 90% 50% at 50% 0%, rgba(229,9,20,.3), transparent 70%), #000; }
+    a { color: inherit; }
+    header { display: flex; align-items: center; justify-content: space-between; width: min(1100px, 92vw); margin: 0 auto; padding: 22px 0; }
+    .wm { font-family: "Bebas Neue", Impact, sans-serif; color: var(--red); letter-spacing: .04em; font-size: 42px; line-height: 1; text-decoration: none; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 4px; padding: 12px 24px;
+      font: 700 17px "Heebo", sans-serif; text-decoration: none; cursor: pointer; color: #fff; transition: .15s; }
+    .btn-red { background: var(--red); } .btn-red:hover { background: #f6121d; }
+    .btn-ghost { background: rgba(255,255,255,.08); border: 1px solid #444; } .btn-ghost:hover { background: rgba(255,255,255,.16); }
+    .btn-sm { padding: 8px 16px; font-size: 14px; }
+    .btn[disabled] { opacity: .5; cursor: default; }
+    main { width: min(1100px, 92vw); margin: 0 auto; padding: 30px 0 70px; }
+    .hero { text-align: center; margin-bottom: 44px; }
+    .hero img { width: 112px; height: 112px; border-radius: 24px; box-shadow: 0 16px 50px rgba(229,9,20,.35); margin-bottom: 18px; }
+    .hero h1 { font-size: clamp(30px, 4.4vw, 50px); font-weight: 900; line-height: 1.15; }
+    .hero p { color: #cfcfcf; font-size: 18px; margin-top: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+    .card { background: rgba(20,20,20,.92); border: 1px solid var(--line); border-radius: 12px; padding: 28px; scroll-margin-top: 20px; transition: border-color .3s, box-shadow .3s; }
+    .card.hl { border-color: var(--red); box-shadow: 0 0 0 1px var(--red), 0 20px 60px rgba(229,9,20,.18); }
+    .card .ico { font-size: 40px; line-height: 1; }
+    .card h2 { font-size: 26px; margin: 10px 0 4px; }
+    .card .sub { color: var(--muted); margin-bottom: 20px; }
+    .card .btn { width: 100%; }
+    .steps { margin-top: 22px; display: grid; gap: 14px; }
+    .step h3 { font-size: 15px; color: var(--red); margin-bottom: 4px; }
+    .step ol { padding-left: 20px; color: #d6d6d6; font-size: 15px; }
+    .step b { color: #fff; }
+    .copy { margin-top: 18px; display: flex; gap: 8px; }
+    .copy .btn { width: auto; flex: none; }
+    .copy input { flex: 1; min-width: 0; background: #222; border: 1px solid #333; color: #ccc; border-radius: 4px; padding: 8px 10px; font: 13px monospace; }
+    .status { text-align: center; color: var(--muted); margin-top: 12px; font-size: 14px; min-height: 22px; }
+    .why { margin-top: 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .why div { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; color: #d6d6d6; font-size: 15px; }
+    .why b { display: block; color: #fff; }
+    footer { text-align: center; color: #777; font-size: 14px; padding: 30px 0 40px; border-top: 1px solid #222; }
+    .toast { position: fixed; bottom: 26px; left: 50%; transform: translate(-50%, 30px); opacity: 0; visibility: hidden; background: #fff; color: #000; font-weight: 700; padding: 10px 20px; border-radius: 4px; transition: .25s; }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="wm" href="./">MANFLIX</a>
+    <a class="btn btn-ghost btn-sm" href="./">▶ Open in browser</a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <img src="icons/icon-512.png" alt="MANFLIX app icon" />
+      <h1>Get the MANFLIX app</h1>
+      <p>Movies, videos and live streams from Man Studio – right on your computer or phone. Free, and no app store needed.</p>
+    </section>
+
+    <div class="grid">
+      <section class="card" id="desktop">
+        <div class="ico">💻</div>
+        <h2>Computer</h2>
+        <p class="sub">Windows · Mac · Chromebook · Linux</p>
+        <button class="btn btn-red install">⬇ Install on this computer</button>
+        <div class="steps">
+          <div class="step"><h3>Chrome or Edge</h3><ol>
+            <li>Click <b>Install on this computer</b> above – or the <b>install icon ⊕</b> at the right end of the address bar.</li>
+            <li>Click <b>Install</b>. MANFLIX opens in its own window and gets a desktop / Start menu icon.</li></ol></div>
+          <div class="step"><h3>Safari on Mac</h3><ol>
+            <li>Open the <b>File</b> menu (or Share ⬆) → <b>Add to Dock</b>.</li></ol></div>
+        </div>
+        <div class="copy"><input readonly class="link" data-hash="desktop" /><button class="btn btn-ghost btn-sm cp">Copy link</button></div>
+      </section>
+
+      <section class="card" id="mobile">
+        <div class="ico">📱</div>
+        <h2>Mobile</h2>
+        <p class="sub">Android · iPhone · iPad</p>
+        <button class="btn btn-red install">⬇ Install on this phone</button>
+        <div class="steps">
+          <div class="step"><h3>Android (Chrome)</h3><ol>
+            <li>Tap <b>Install on this phone</b> above – or the menu <b>⋮</b> → <b>Install app</b>.</li>
+            <li>Tap <b>Install</b>. MANFLIX appears on your home screen.</li></ol></div>
+          <div class="step"><h3>iPhone / iPad (Safari)</h3><ol>
+            <li>Open this page in <b>Safari</b> and tap <b>Share ⬆</b>.</li>
+            <li>Choose <b>Add to Home Screen</b> → <b>Add</b>.</li></ol></div>
+        </div>
+        <div class="copy"><input readonly class="link" data-hash="mobile" /><button class="btn btn-ghost btn-sm cp">Copy link</button></div>
+      </section>
+    </div>
+    <p class="status" id="status"></p>
+
+    <div class="why">
+      <div><b>⚡ Opens instantly</b>Its own window and icon, like any app.</div>
+      <div><b>🔄 Always up to date</b>New movies and features arrive automatically.</div>
+      <div><b>🔒 Same account</b>Sign in with your MANFLIX username or email.</div>
+      <div><b>💾 Tiny</b>Takes almost no space on your device.</div>
+    </div>
+  </main>
+
+  <footer>© Man Studio · <a href="./">MANFLIX</a></footer>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const $$ = (s) => document.querySelectorAll(s);
+    const status = document.getElementById("status");
+    const ua = navigator.userAgent;
+    const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isMobile = isIOS || /Android|Mobi/.test(ua);
+    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    let deferred = null;
+
+    // highlight the section for this device (or the one in the link)
+    const pick = location.hash === "#mobile" || location.hash === "#desktop" ? location.hash.slice(1) : isMobile ? "mobile" : "desktop";
+    document.getElementById(pick).classList.add("hl");
+    if (pick === "mobile") document.getElementById("mobile").style.order = -1;
+    if (location.hash) document.getElementById(pick).scrollIntoView();
+
+    // shareable links
+    const base = location.href.split("#")[0].split("?")[0];
+    $$(".link").forEach((i) => i.value = `${base}#${i.dataset.hash}`);
+    const toast = (t) => { const el = document.getElementById("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 1800); };
+    $$(".cp").forEach((b) => b.onclick = async () => {
+      const inp = b.previousElementSibling;
+      try { await navigator.clipboard.writeText(inp.value); } catch { inp.select(); document.execCommand("copy"); }
+      toast("Link copied ✓");
+    });
+
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+    if (standalone) {
+      status.textContent = "✓ MANFLIX is already installed – you're using the app.";
+      $$(".install").forEach((b) => { b.textContent = "▶ Open MANFLIX"; b.onclick = () => location.href = "./"; });
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault(); deferred = e;
+      status.textContent = "Ready to install – one click and you're done.";
+    });
+    window.addEventListener("appinstalled", () => {
+      deferred = null; status.textContent = "✓ Installed! Find MANFLIX on your desktop / home screen.";
+      toast("MANFLIX installed ✓");
+    });
+
+    $$(".install").forEach((b) => b.addEventListener("click", async () => {
+      if (standalone) return;
+      if (deferred) {
+        deferred.prompt();
+        const { outcome } = await deferred.userChoice;
+        deferred = null;
+        status.textContent = outcome === "accepted" ? "✓ Installing MANFLIX…" : "Install cancelled – you can try again anytime.";
+        return;
+      }
+      const card = b.closest(".card");
+      card.classList.add("hl");
+      card.querySelector(".steps").scrollIntoView({ behavior: "smooth", block: "center" });
+      status.textContent = isIOS
+        ? "On iPhone / iPad: tap Share ⬆ in Safari, then “Add to Home Screen”."
+        : "Your browser didn't offer a one-click install – follow the steps in the box (or it's already installed).";
+    }));
+  </script>
+</body>
+</html>

@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MANFLIX – Press Kit</title>
+  <meta name="description" content="MANFLIX press kit by Man Studio – logo, screenshots and description." />
+  <meta property="og:title" content="MANFLIX – Press Kit" />
+  <meta property="og:description" content="Logo, screenshots and description of MANFLIX – the Man Studio streaming service." />
+  <meta property="og:image" content="logo/manflix-social-1200x630.png" />
+  <link rel="icon" href="logo/manflix-icon-512.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Heebo:wght@300;400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root { --red: #e50914; --bg: #141414; --panel: #1c1c1c; --line: #2c2c2c; --muted: #a3a3a3; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { background: var(--bg); color: #fff; font-family: "Heebo", system-ui, sans-serif; line-height: 1.6; }
+    a { color: inherit; }
+    .wrap { width: min(1180px, 92vw); margin: 0 auto; }
+    .wm { font-family: "Bebas Neue", Impact, sans-serif; color: var(--red); letter-spacing: .04em; direction: ltr; display: inline-block; line-height: 1; }
+
+    /* nav */
+    nav { position: sticky; top: 0; z-index: 20; background: rgba(0,0,0,.85); backdrop-filter: blur(10px); border-bottom: 1px solid #222; }
+    nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 20px; }
+    nav .wm { font-size: 34px; }
+    nav .wm small { font-family: "Heebo"; font-size: 12px; font-weight: 700; color: #fff; background: var(--red); padding: 2px 7px; border-radius: 3px; vertical-align: middle; letter-spacing: .08em; }
+    nav ul { list-style: none; display: flex; gap: 22px; font-size: 15px; }
+    nav ul a { text-decoration: none; color: #ddd; }
+    nav ul a:hover { color: #fff; }
+    @media (max-width: 760px) { nav ul { display: none; } }
+
+    .btn { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 4px; padding: 11px 22px; font: 700 16px "Heebo"; text-decoration: none; cursor: pointer; transition: .15s; color: #fff; }
+    .btn-red { background: var(--red); } .btn-red:hover { background: #f6121d; }
+    .btn-white { background: #fff; color: #000; } .btn-white:hover { background: #ddd; }
+    .btn-ghost { background: rgba(255,255,255,.08); border: 1px solid #444; } .btn-ghost:hover { background: rgba(255,255,255,.16); }
+    .btn-sm { padding: 7px 14px; font-size: 14px; }
+
+    /* hero */
+    header.hero { position: relative; overflow: hidden; padding: 110px 0 90px; text-align: center; background: radial-gradient(ellipse at 50% 30%, rgba(229,9,20,.35), transparent 60%), #000; }
+    header.hero::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255,255,255,.025) 0 2px, transparent 2px 140px); }
+    header.hero > * { position: relative; }
+    .hero .eyebrow { letter-spacing: .4em; color: var(--muted); font-size: 14px; font-weight: 500; margin-bottom: 18px; }
+    .hero .wm { font-size: clamp(90px, 16vw, 210px); text-shadow: 0 10px 50px rgba(0,0,0,.9), 0 0 90px rgba(229,9,20,.35); }
+    .hero h1 { font-size: clamp(20px, 2.6vw, 30px); font-weight: 700; margin: 14px 0 8px; }
+    .hero p { color: #cfcfcf; font-size: 18px; max-width: 640px; margin: 0 auto 30px; }
+    .hero .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+    section { padding: 80px 0 10px; scroll-margin-top: 30px; }
+    h2.title { font-size: clamp(26px, 3vw, 36px); font-weight: 900; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; }
+    h2.title::before { content: ""; width: 6px; height: 30px; background: var(--red); border-radius: 3px; }
+    .sub { color: var(--muted); margin-bottom: 28px; }
+
+    /* facts */
+    .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .fact { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; }
+    .fact span { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+    .fact b { font-size: 18px; word-break: break-word; }
+    .fact a { color: #fff; }
+
+    /* descriptions */
+    .tabs { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px; margin-bottom: 18px; }
+    .tabs button { background: none; border: 0; color: #ccc; font: 700 15px "Heebo"; padding: 8px 18px; border-radius: 4px; cursor: pointer; }
+    .tabs button.on { background: var(--red); color: #fff; }
+    .desc { display: grid; gap: 14px; }
+    .desc[hidden] { display: none; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 22px 24px; position: relative; }
+    .card h3 { font-size: 15px; color: var(--muted); font-weight: 500; margin-bottom: 8px; letter-spacing: .02em; }
+    .card p { font-size: 17px; white-space: pre-line; }
+    .card ul { padding-inline-start: 20px; font-size: 16px; display: grid; gap: 4px; }
+    .copy { position: absolute; top: 16px; inset-inline-end: 16px; }
+    .desc[lang=he] { direction: rtl; text-align: right; }
+
+    /* gallery */
+    .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+    .shot { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; transition: transform .25s, box-shadow .25s; }
+    .shot:hover { transform: translateY(-4px); box-shadow: 0 16px 40px rgba(0,0,0,.6); }
+    .shot img { width: 100%; display: block; cursor: zoom-in; background: #000; }
+    .shot .cap { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; font-size: 15px; }
+    .shot .cap small { color: var(--muted); display: block; font-size: 13px; }
+    .mobiles { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; margin-top: 26px; }
+    .mobiles .shot { width: 250px; }
+    .note { color: #888; font-size: 13px; margin-top: 18px; }
+
+    /* logos */
+    .logos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+    .logo { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .logo .pv { aspect-ratio: 16/9; display: grid; place-items: center; padding: 20px; }
+    .logo .pv img { max-width: 100%; max-height: 100%; }
+    .pv.checker { background: repeating-conic-gradient(#2a2a2a 0 25%, #222 0 50%) 0 0/22px 22px; }
+    .pv.light { background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0/22px 22px; }
+    .pv.dark { background: #000; }
+    .logo .cap { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; font-size: 14px; gap: 8px; }
+    .logo .cap small { color: var(--muted); display: block; font-size: 12px; }
+
+    /* brand */
+    .brand { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .swatch { border-radius: 8px; overflow: hidden; border: 1px solid var(--line); cursor: pointer; background: var(--panel); }
+    .swatch div { height: 90px; }
+    .swatch p { padding: 10px 14px; font-size: 14px; display: flex; justify-content: space-between; }
+    .swatch code { direction: ltr; color: var(--muted); }
+    .fonts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
+    .font { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 20px 22px; }
+    .font .big { font-size: 52px; line-height: 1.1; }
+    .font span { color: var(--muted); font-size: 14px; }
+
+    footer { margin-top: 90px; padding: 40px 0; border-top: 1px solid #222; text-align: center; color: #777; font-size: 14px; }
+    footer .wm { font-size: 30px; display: block; margin-bottom: 6px; }
+
+    /* lightbox */
+    .lb { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.94); display: none; align-items: center; justify-content: center; padding: 50px 70px; }
+    .lb.open { display: flex; }
+    .lb img { max-width: 100%; max-height: 100%; border-radius: 6px; box-shadow: 0 20px 60px #000; }
+    .lb button { position: absolute; background: rgba(255,255,255,.1); border: 0; color: #fff; width: 48px; height: 48px; border-radius: 50%; font-size: 24px; cursor: pointer; }
+    .lb button:hover { background: var(--red); }
+    .lb .x { top: 16px; right: 16px; } .lb .prev { left: 14px; } .lb .next { right: 14px; }
+    .lb .lbcap { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: #ccc; }
+    .toast { position: fixed; bottom: 26px; left: 50%; transform: translate(-50%, 30px); opacity: 0; visibility: hidden; background: #fff; color: #000; font-weight: 700; padding: 10px 20px; border-radius: 4px; transition: .25s; z-index: 200; }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="wrap">
+      <span class="wm">MANFLIX <small>PRESS KIT</small></span>
+      <ul>
+        <li><a href="#facts">Facts</a></li>
+        <li><a href="#about">About</a></li>
+        <li><a href="#screens">Screenshots</a></li>
+        <li><a href="#logos">Logo</a></li>
+        <li><a href="#brand">Colors &amp; fonts</a></li>
+      </ul>
+      <a class="btn btn-red btn-sm" href="MANFLIX-press-kit.zip" download>⬇ Download all</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="eyebrow">MAN STUDIO · PRESS KIT</div>
+    <div class="wm">MANFLIX</div>
+    <h1>Movies · Videos · Live streams</h1>
+    <p>Everything you need to write about, share and promote MANFLIX – the Man Studio streaming service: logo, screenshots and descriptions in English and Hebrew.</p>
+    <div class="actions">
+      <a class="btn btn-white" href="MANFLIX-press-kit.zip" download>⬇ Download the full kit (ZIP)</a>
+      <a class="btn btn-ghost" href="../" target="_blank" rel="noopener">▶ Visit MANFLIX</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="facts">
+      <h2 class="title">Fact sheet</h2>
+      <p class="sub">The essentials at a glance</p>
+      <div class="facts">
+        <div class="fact"><span>Name</span><b>MANFLIX</b></div>
+        <div class="fact"><span>Developer</span><b>Man Studio</b></div>
+        <div class="fact"><span>Type</span><b>Streaming website</b></div>
+        <div class="fact"><span>Launch date</span><b>December 15, 2026</b></div>
+        <div class="fact"><span>Platform</span><b>Web – desktop &amp; mobile</b></div>
+        <div class="fact"><span>Price</span><b>Free (sign-up required)</b></div>
+        <div class="fact"><span>Language</span><b>English</b></div>
+        <div class="fact"><span>URL</span><b><a href="../" target="_blank" rel="noopener">manflix</a> ↗</b></div>
+      </div>
+    </section>
+
+    <section id="about">
+      <h2 class="title">About</h2>
+      <p class="sub">Ready-to-copy texts – pick the length that fits</p>
+      <div class="tabs" role="tablist">
+        <button class="on" data-lang="en">English</button>
+        <button data-lang="he">עברית</button>
+      </div>
+
+      <div class="desc" lang="he" hidden>
+        <div class="card"><h3>משפט אחד</h3><button class="btn btn-ghost btn-sm copy">העתקה</button>
+          <p>MANFLIX הוא הבית של כל הסרטים, הסרטונים והשידורים החיים של Man Studio – במקום אחד, בעיצוב של שירות סטרימינג אמיתי.</p></div>
+        <div class="card"><h3>תיאור קצר</h3><button class="btn btn-ghost btn-sm copy">העתקה</button>
+          <p>MANFLIX הוא שירות הצפייה של Man Studio. נרשמים בחינם תוך פחות מדקה – שם משתמש, אימייל וסיסמה – ומקבלים גישה לכל התוכן של האולפן: סרטים, סרטונים, שידורים חיים וגם הצצה למה שמגיע בקרוב.</p></div>
+        <div class="card"><h3>תיאור מלא</h3><button class="btn btn-ghost btn-sm copy">העתקה</button>
+          <p>MANFLIX הוא שירות סטרימינג שנבנה במיוחד עבור Man Studio, ומרכז את כל היצירות של האולפן במקום אחד.
+
+אחרי הרשמה קצרה ואישור תנאי השימוש, הצופים נכנסים למסך בית בסגנון שירותי הסטרימינג הגדולים: באנר ראשי גדול, שורות תוכן שגוללים הצידה, "10 המובילים ב-MANFLIX היום", קטגוריות, חיפוש ו"הרשימה שלי".
+
+שידורים חיים מסומנים בתגית LIVE אדומה ומופיעים בראש העמוד ברגע שהם עולים לאוויר. כותרים שעוד לא יצאו מוצגים כ-COMING SOON עם תאריך יציאה, וכפתור "הזכירו לי" שומר אותם ברשימה האישית.
+
+מאחורי הקלעים יש פאנל ניהול מלא ל-Man Studio: העלאת סרטים וסרטונים מקובץ או מקישור, ייבוא אוטומטי מיוטיוב, התחלה וסיום של שידור חי בלחיצה, קביעת תוכן לבאנר הראשי וסטטיסטיקות צפייה. כל שינוי מופיע אצל הצופים מיד, בלי לרענן.</p></div>
+        <div class="card"><h3>תכונות עיקריות</h3><button class="btn btn-ghost btn-sm copy">העתקה</button>
+          <ul>
+            <li>הרשמה חינמית ומהירה – שם משתמש, אימייל וסיסמה</li>
+            <li>עיצוב בסגנון שירותי הסטרימינג הגדולים, באנגלית</li>
+            <li>סרטים, סרטונים ושידורים חיים עם תגית LIVE</li>
+            <li>צפייה בסרטוני YouTube ישירות בתוך MANFLIX</li>
+            <li>COMING SOON עם תאריך יציאה וכפתור "הזכירו לי"</li>
+            <li>"10 המובילים", קטגוריות, חיפוש ו"הרשימה שלי"</li>
+            <li>מותאם למחשב, לטאבלט ולטלפון</li>
+            <li>פאנל ניהול ועדכונים בזמן אמת</li>
+          </ul></div>
+        <a class="btn btn-ghost btn-sm" href="text/manflix-description-he.txt" download style="justify-self:start">⬇ הורדת הטקסט המלא (TXT)</a>
+      </div>
+
+      <div class="desc" lang="en">
+        <div class="card"><h3>One-liner</h3><button class="btn btn-ghost btn-sm copy">Copy</button>
+          <p>MANFLIX is the home of every Man Studio movie, video and live stream – all in one place, with the look and feel of a real streaming service.</p></div>
+        <div class="card"><h3>Short description</h3><button class="btn btn-ghost btn-sm copy">Copy</button>
+          <p>MANFLIX is Man Studio's own streaming service. Sign up for free in under a minute – username, email and password – and get access to everything the studio makes: movies, videos, live streams and a peek at what's coming soon.</p></div>
+        <div class="card"><h3>Full description</h3><button class="btn btn-ghost btn-sm copy">Copy</button>
+          <p>MANFLIX is a streaming service built especially for Man Studio, bringing all of the studio's work together in one place.
+
+After a quick sign-up and accepting the terms of use, viewers land on a home screen in the style of the big streaming services: a large featured banner, side-scrolling content rows, "Top 10 on MANFLIX Today", categories, search and "My List".
+
+Live streams carry a red LIVE badge and jump to the top of the page the moment they go on air. Titles that aren't out yet are shown as COMING SOON with a release date, and a "Remind me" button saves them to the viewer's list.
+
+Behind the scenes there is a full admin panel for Man Studio: upload movies and videos from a file or a link, import straight from YouTube, start and end a live stream with one click, choose what's featured in the banner, and see viewing stats. Every change reaches viewers instantly, without a refresh.</p></div>
+        <div class="card"><h3>Key features</h3><button class="btn btn-ghost btn-sm copy">Copy</button>
+          <ul>
+            <li>Free, fast sign-up – username, email and password</li>
+            <li>Big-streaming-service design, in English</li>
+            <li>Movies, videos and live streams with a LIVE badge</li>
+            <li>Watch YouTube videos right inside MANFLIX</li>
+            <li>COMING SOON titles with a release date and "Remind me"</li>
+            <li>Top 10, categories, search and My List</li>
+            <li>Works on desktop, tablet and phone</li>
+            <li>Admin panel and real-time updates</li>
+          </ul></div>
+        <a class="btn btn-ghost btn-sm" href="text/manflix-description-en.txt" download style="justify-self:start">⬇ Download full text (TXT)</a>
+      </div>
+    </section>
+
+    <section id="screens">
+      <h2 class="title">Screenshots</h2>
+      <p class="sub">Full HD (1920×1080) and high-resolution mobile · click to enlarge</p>
+      <div class="gallery" id="gallery"></div>
+      <div class="mobiles" id="mobiles"></div>
+      <p class="note">The screenshots were captured from the real site. Some titles and artwork are sample content used to illustrate the interface.</p>
+    </section>
+
+    <section id="logos">
+      <h2 class="title">Logo</h2>
+      <p class="sub">High-resolution PNGs, with transparent backgrounds where needed. Please don't change the logo's colors or proportions.</p>
+      <div class="logos" id="logo-grid"></div>
+    </section>
+
+    <section id="brand">
+      <h2 class="title">Colors &amp; fonts</h2>
+      <p class="sub">Click a color to copy its code</p>
+      <div class="brand">
+        <div class="swatch" data-hex="#E50914"><div style="background:#E50914"></div><p>MANFLIX Red <code>#E50914</code></p></div>
+        <div class="swatch" data-hex="#141414"><div style="background:#141414"></div><p>Background <code>#141414</code></p></div>
+        <div class="swatch" data-hex="#000000"><div style="background:#000"></div><p>Black <code>#000000</code></p></div>
+        <div class="swatch" data-hex="#FFFFFF"><div style="background:#fff"></div><p>White <code>#FFFFFF</code></p></div>
+      </div>
+      <div class="fonts">
+        <div class="font"><div class="big wm">MANFLIX</div><span>Bebas Neue – logo and display titles</span></div>
+        <div class="font"><div class="big" style="font-weight:900">Movies &amp; Series</div><span>Heebo – body text and headings</span></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span class="wm">MANFLIX</span>
+    © Man Studio · <a href="../">Visit MANFLIX</a>
+  </footer>
+
+  <div class="lb" id="lb">
+    <button class="x" aria-label="Close">✕</button>
+    <button class="prev" aria-label="Previous">‹</button>
+    <img alt="" />
+    <button class="next" aria-label="Next">›</button>
+    <div class="lbcap"></div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const SHOTS = [
+      ["01-landing", "Landing page", "Welcome screen"],
+      ["02-signup", "Sign-up", "Create an account"],
+      ["03-home", "Home", "Featured live stream"],
+      ["04-rows", "Content rows", "Top 10 & new on MANFLIX"],
+      ["05-details", "Title details", "Info window"],
+      ["06-coming-soon", "Coming soon", "Release date & Remind Me"],
+      ["07-live", "Live streams", "Live Now"],
+      ["08-search", "Search", "Instant results"],
+      ["09-admin", "Admin – upload", "Add new content"],
+      ["10-admin-list", "Admin – library", "Manage all content"],
+    ];
+    const MOBILE = [
+      ["13-mobile-landing", "Mobile – landing", "Phone"],
+      ["11-mobile-home", "Mobile – home", "Phone"],
+      ["12-mobile-details", "Mobile – details", "Phone"],
+    ];
+    const LOGOS = [
+      ["manflix-logo-red", "Red logo", "checker", "1800×520 · transparent"],
+      ["manflix-logo-white", "White logo", "checker", "1800×520 · transparent"],
+      ["manflix-logo-black", "Black logo", "light", "1800×520 · transparent"],
+      ["manflix-icon-rounded", "Rounded icon", "checker", "1024×1024 · transparent"],
+      ["manflix-icon-square", "Square icon", "dark", "1024×1024"],
+      ["manflix-icon-512", "Small icon", "checker", "512×512 · transparent"],
+      ["manflix-banner-1920x1080", "Banner", "dark", "1920×1080"],
+      ["manflix-social-1200x630", "Social image", "dark", "1200×630"],
+      ["manflix-cover-1500x500", "Cover image", "dark", "1500×500"],
+    ];
+    const $ = (s) => document.querySelector(s);
+    const all = [...SHOTS, ...MOBILE];
+    const card = ([id, he, en], i) => `<figure class="shot">
+        <img src="screenshots/${id}.png" alt="${he}" loading="lazy" data-i="${i}">
+        <figcaption class="cap"><div>${he}<small>${en}</small></div>
+        <a class="btn btn-ghost btn-sm" href="screenshots/${id}.png" download>⬇</a></figcaption></figure>`;
+    $("#gallery").innerHTML = SHOTS.map((s, i) => card(s, i)).join("");
+    $("#mobiles").innerHTML = MOBILE.map((s, i) => card(s, i + SHOTS.length)).join("");
+    $("#logo-grid").innerHTML = LOGOS.map(([id, name, bg, size]) => `<div class="logo">
+        <div class="pv ${bg}"><img src="logo/${id}.png" alt="${name}" loading="lazy"></div>
+        <div class="cap"><div>${name}<small>${size}</small></div>
+        <a class="btn btn-ghost btn-sm" href="logo/${id}.png" download>⬇ PNG</a></div></div>`).join("");
+
+    // lightbox
+    const lb = $("#lb"), lbImg = $("#lb img"), lbCap = $("#lb .lbcap");
+    let cur = 0;
+    const openLb = (i) => { cur = (i + all.length) % all.length; lbImg.src = `screenshots/${all[cur][0]}.png`; lbCap.textContent = `${all[cur][1]} · ${all[cur][2]}`; lb.classList.add("open"); };
+    document.addEventListener("click", (e) => {
+      const img = e.target.closest(".shot img");
+      if (img) return openLb(+img.dataset.i);
+      if (e.target === lb || e.target.closest(".x")) lb.classList.remove("open");
+      if (e.target.closest(".prev")) openLb(cur - 1);
+      if (e.target.closest(".next")) openLb(cur + 1);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (!lb.classList.contains("open")) return;
+      if (e.key === "Escape") lb.classList.remove("open");
+      if (e.key === "ArrowRight") openLb(cur + 1);
+      if (e.key === "ArrowLeft") openLb(cur - 1);
+    });
+
+    // tabs
+    document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
+      document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+      document.querySelectorAll(".desc").forEach((d) => d.hidden = d.lang !== b.dataset.lang);
+    });
+
+    // copy
+    const toast = (t) => { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 1800); };
+    async function copy(text, msg) {
+      try { await navigator.clipboard.writeText(text); }
+      catch { const ta = Object.assign(document.createElement("textarea"), { value: text }); document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+      toast(msg);
+    }
+    document.querySelectorAll(".copy").forEach((b) => b.onclick = () => {
+      const c = b.closest(".card"), en = c.closest(".desc").lang === "en";
+      const text = c.querySelector("ul") ? [...c.querySelectorAll("li")].map((l) => "• " + l.textContent).join("\n") : c.querySelector("p").textContent.trim();
+      copy(text, en ? "Copied ✓" : "הועתק ✓");
+    });
+    document.querySelectorAll(".swatch").forEach((s) => s.onclick = () => copy(s.dataset.hex, `${s.dataset.hex} copied ✓`));
+  </script>
+</body>
+</html>

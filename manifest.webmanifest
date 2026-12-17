@@ -1,0 +1,24 @@
+{
+  "name": "MANFLIX",
+  "short_name": "MANFLIX",
+  "description": "Movies, videos and live streams from Man Studio",
+  "id": "./",
+  "start_url": "./?source=app",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#141414",
+  "theme_color": "#000000",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "kit/screenshots/03-home.png", "sizes": "1920x1080", "type": "image/png", "form_factor": "wide", "label": "MANFLIX home" },
+    { "src": "kit/screenshots/11-mobile-home.png", "sizes": "1170x2532", "type": "image/png", "form_factor": "narrow", "label": "MANFLIX on mobile" }
+  ]
+}

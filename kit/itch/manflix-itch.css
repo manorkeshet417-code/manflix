@@ -1,0 +1,265 @@
+/* ==========================================================
+   MANFLIX – itch.io page theme (Man Studio)
+   Paste into: Edit game → Edit theme → CSS
+   ========================================================== */
+@import url("https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Heebo:wght@400;500;700;900&display=swap");
+
+/* ---------- base ---------- */
+#wrapper,
+.view_game_page {
+  background:
+    radial-gradient(ellipse 90% 45% at 50% 0%, rgba(229, 9, 20, .28), transparent 70%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .018) 0 2px, transparent 2px 140px),
+    #000 !important;
+  color: #e5e5e5;
+  font-family: "Heebo", system-ui, sans-serif;
+}
+
+.inner_column {
+  background: #141414 !important;
+  color: #e5e5e5 !important;
+  border: 1px solid #262626;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .8), 0 0 0 1px rgba(229, 9, 20, .08);
+}
+
+::selection { background: #e50914; color: #fff; }
+
+/* ---------- header / banner ---------- */
+.header {
+  position: relative;
+  background: #000;
+  border-bottom: 3px solid #e50914;
+}
+.header img { display: block; width: 100%; height: auto; }
+
+/* text title, used when no banner image is uploaded */
+.header h1,
+.game_title {
+  font-family: "Bebas Neue", Impact, sans-serif !important;
+  font-size: 84px !important;
+  line-height: 1 !important;
+  letter-spacing: .04em;
+  color: #e50914 !important;
+  text-shadow: 0 8px 40px rgba(229, 9, 20, .35);
+  padding: 34px 30px 26px;
+  margin: 0;
+}
+
+/* ---------- description ---------- */
+.formatted_description {
+  font-size: 17px;
+  line-height: 1.7;
+  color: #d6d6d6;
+}
+.formatted_description h1,
+.formatted_description h2,
+.formatted_description h3 {
+  color: #fff;
+  font-weight: 900;
+  margin: 1.6em 0 .5em;
+}
+.formatted_description h1 {
+  font-family: "Bebas Neue", Impact, sans-serif;
+  font-weight: 400;
+  font-size: 52px;
+  letter-spacing: .04em;
+  color: #e50914;
+  margin-top: .3em;
+}
+.formatted_description h2 {
+  font-size: 26px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.formatted_description h2::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 26px;
+  border-radius: 3px;
+  background: #e50914;
+}
+.formatted_description h3 { font-size: 19px; color: #e50914; }
+.formatted_description strong { color: #fff; }
+.formatted_description a { color: #ff3b45; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.formatted_description a:hover { color: #fff; }
+
+.formatted_description ul { list-style: none; padding-left: 0; }
+.formatted_description ul li {
+  position: relative;
+  padding: 4px 0 4px 30px;
+}
+.formatted_description ul li::before {
+  content: "▶";
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  font-size: 12px;
+  color: #e50914;
+}
+
+.formatted_description hr {
+  border: 0;
+  height: 1px;
+  margin: 2em 0;
+  background: linear-gradient(90deg, transparent, #e50914, transparent);
+}
+
+.formatted_description blockquote {
+  margin: 1.4em 0;
+  padding: 16px 22px;
+  background: #1c1c1c;
+  border-left: 4px solid #e50914;
+  border-radius: 0 8px 8px 0;
+  color: #fff;
+}
+
+.formatted_description img {
+  max-width: 100%;
+  border-radius: 6px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .7);
+}
+
+/* a link written alone in its own paragraph becomes a big red button
+   (in the description: <p class="watch"><a href="...">▶ Watch on MANFLIX</a></p>,
+   or just make a link bold: **[▶ Watch on MANFLIX](url)**) */
+.formatted_description p > strong > a:only-child,
+.formatted_description .watch a {
+  display: inline-block;
+  background: #e50914;
+  color: #fff !important;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 19px;
+  padding: 13px 30px;
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(229, 9, 20, .35);
+  transition: background .15s, transform .15s;
+}
+.formatted_description p > strong > a:only-child:hover,
+.formatted_description .watch a:hover {
+  background: #f6121d;
+  transform: translateY(-2px);
+}
+
+/* ---------- buttons ---------- */
+.button,
+.buy_btn,
+.download_btn,
+.button.buy_btn {
+  background: #e50914 !important;
+  border: 0 !important;
+  color: #fff !important;
+  font-family: "Heebo", sans-serif !important;
+  font-weight: 700 !important;
+  border-radius: 4px !important;
+  text-shadow: none !important;
+  box-shadow: 0 6px 18px rgba(229, 9, 20, .3) !important;
+  transition: background .15s, transform .15s;
+}
+.button:hover,
+.buy_btn:hover,
+.download_btn:hover {
+  background: #f6121d !important;
+  transform: translateY(-1px);
+}
+
+/* ---------- side column: screenshots ---------- */
+.screenshot_list a {
+  display: block;
+  margin-bottom: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid #2c2c2c;
+  transition: transform .25s, border-color .25s, box-shadow .25s;
+}
+.screenshot_list a:hover {
+  transform: scale(1.03);
+  border-color: #e50914;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .75);
+}
+.screenshot_list img { display: block; width: 100%; }
+
+/* ---------- "More information" table ---------- */
+.more_information_toggle .toggle_info_btn {
+  color: #ff3b45 !important;
+  font-weight: 700;
+}
+.game_info_panel_widget {
+  background: #1c1c1c !important;
+  border: 1px solid #2c2c2c !important;
+  border-radius: 8px;
+  color: #d6d6d6 !important;
+}
+.game_info_panel_widget table { width: 100%; border-collapse: collapse; }
+.game_info_panel_widget td { padding: 8px 12px; border-bottom: 1px solid #262626; }
+.game_info_panel_widget tr:last-child td { border-bottom: 0; }
+.game_info_panel_widget td:first-child { color: #8c8c8c; white-space: nowrap; }
+.game_info_panel_widget a { color: #fff !important; }
+
+/* ---------- downloads / buy box ---------- */
+.buy_row,
+.donate_row,
+.uploads .upload,
+.upload_list_widget .upload {
+  background: #1c1c1c !important;
+  border: 1px solid #2c2c2c !important;
+  border-radius: 8px;
+}
+.upload .name,
+.upload_name .name { color: #fff !important; font-weight: 700; }
+.file_size,
+.upload .file_size { color: #8c8c8c !important; }
+
+/* ---------- comments / community ---------- */
+.community_post,
+.community_post_list_widget .community_post {
+  background: #1c1c1c;
+  border: 1px solid #262626;
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+.community_post .post_header a { color: #fff !important; font-weight: 700; }
+.community_post .post_date { color: #777 !important; }
+
+input[type="text"],
+input[type="email"],
+textarea,
+select {
+  background: #222 !important;
+  border: 1px solid #333 !important;
+  color: #fff !important;
+  border-radius: 4px;
+}
+input:focus,
+textarea:focus { outline: 2px solid #e50914; border-color: #e50914 !important; }
+
+/* ---------- footer ---------- */
+#view_game_footer,
+.footer {
+  background: #000 !important;
+  border-top: 1px solid #222;
+  color: #777 !important;
+}
+#view_game_footer a,
+.footer a { color: #aaa !important; }
+#view_game_footer a:hover,
+.footer a:hover { color: #fff !important; }
+
+/* ---------- scrollbar ---------- */
+::-webkit-scrollbar { width: 12px; }
+::-webkit-scrollbar-track { background: #0b0b0b; }
+::-webkit-scrollbar-thumb { background: #333; border-radius: 6px; border: 3px solid #0b0b0b; }
+::-webkit-scrollbar-thumb:hover { background: #e50914; }
+
+/* ---------- mobile ---------- */
+@media (max-width: 700px) {
+  .inner_column { border-radius: 0; border-left: 0; border-right: 0; }
+  .header h1, .game_title { font-size: 58px !important; padding: 24px 18px 18px; }
+  .formatted_description { font-size: 16px; }
+  .formatted_description h1 { font-size: 42px; }
+}

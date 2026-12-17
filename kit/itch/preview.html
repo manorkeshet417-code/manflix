@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>itch.io preview – MANFLIX</title>
+<!-- rough copy of the itch.io game page layout, only to preview manflix-itch.css -->
+<style>
+  body { margin: 0; font-family: Lato, sans-serif; }
+  .view_game_page { min-height: 100vh; padding: 40px 0 0; }
+  .inner_column { width: 960px; max-width: 96vw; margin: 0 auto; }
+  .columns { display: flex; gap: 30px; padding: 30px; }
+  .left_col { flex: 1; min-width: 0; } .right_col { width: 300px; flex: none; }
+  .buy_row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; margin: 24px 0; }
+  .button { display: inline-block; padding: 10px 20px; text-decoration: none; cursor: pointer; }
+  .game_info_panel_widget { margin-top: 16px; }
+  #view_game_footer { padding: 20px; text-align: center; margin-top: 40px; font-size: 14px; }
+  @media (max-width: 700px) { .columns { flex-direction: column; } .right_col { width: auto; } }
+</style>
+<link rel="stylesheet" href="manflix-itch.css">
+</head>
+<body>
+<div id="wrapper" class="view_game_page">
+  <div class="inner_column">
+    <div class="header"><img src="../logo/manflix-cover-1500x500.png" alt="MANFLIX"></div>
+    <div class="columns">
+      <div class="left_col">
+        <div class="formatted_description" id="desc"></div>
+        <div class="buy_row"><span>Free · Watch in your browser</span><a class="button buy_btn" href="https://manorkeshet417-code.github.io/manflix/">Open MANFLIX</a></div>
+        <div class="more_information_toggle"><a class="toggle_info_btn" href="#">More information</a></div>
+        <div class="game_info_panel_widget"><table>
+          <tr><td>Status</td><td>Released</td></tr>
+          <tr><td>Author</td><td><a href="#">Man Studio</a></td></tr>
+          <tr><td>Genre</td><td>Streaming</td></tr>
+          <tr><td>Tags</td><td><a href="#">movies</a>, <a href="#">live</a>, <a href="#">videos</a></td></tr>
+        </table></div>
+      </div>
+      <div class="right_col">
+        <div class="screenshot_list">
+          <a href="#"><img src="../screenshots/03-home.png" alt=""></a>
+          <a href="#"><img src="../screenshots/04-rows.png" alt=""></a>
+          <a href="#"><img src="../screenshots/06-coming-soon.png" alt=""></a>
+          <a href="#"><img src="../screenshots/09-admin.png" alt=""></a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="view_game_footer">itch.io · <a href="#">View all by Man Studio</a> · <a href="#">Report</a></div>
+</div>
+<script>fetch("manflix-itch-description.html").then(r => r.text()).then(t => document.getElementById("desc").innerHTML = t);</script>
+</body>
+</html>
