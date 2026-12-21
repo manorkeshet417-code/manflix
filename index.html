@@ -7,7 +7,7 @@
   <meta name="description" content="MANFLIX – movies, videos and live streams from Man Studio" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Heebo:wght@300;400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
   <link rel="icon" type="image/png" href="icons/favicon-32.png" />
@@ -93,6 +93,16 @@
   </section>
 
   <!-- ============ BROWSE ============ -->
+  <!-- ============ WHO'S WATCHING ============ -->
+  <section id="who" class="screen who hidden">
+    <div class="logo who-logo">MANFLIX</div>
+    <div class="who-in">
+      <h1 id="who-title">Who's watching?</h1>
+      <div class="who-grid" id="who-grid" data-noi18n></div>
+      <button class="btn btn-ghost who-manage" id="who-manage" type="button">Manage Profiles</button>
+    </div>
+  </section>
+
   <section id="browse" class="screen hidden">
     <nav id="nav">
       <div class="nav-start">
@@ -119,6 +129,9 @@
           <div class="profile-menu">
             <div class="pm-name" id="pm-name" data-noi18n></div>
             <div class="pm-role" id="pm-role" data-noi18n></div>
+            <div class="pm-switch" id="pm-switch" data-noi18n></div>
+            <button type="button" id="pm-manage">✏ Manage Profiles</button>
+            <button type="button" id="pm-intro" data-noi18n></button>
             <a class="pm-app" href="install.html">📲 Get the MANFLIX app</a>
             <button id="logout-btn">Sign out of MANFLIX</button>
           </div>
@@ -208,7 +221,11 @@
           <label class="check"><input type="checkbox" name="is_live" /><span>🔴 On air now (LIVE)</span></label>
           <label class="check"><input type="checkbox" name="coming_soon" /><span>⏳ COMING SOON (not watchable yet)</span></label>
         </div>
-        <label id="release-wrap" class="hidden" style="max-width:260px">Release date (optional)<input type="text" name="release_date" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD, e.g. 2027-03-01" autocomplete="off" /></label>
+        <div id="release-wrap" class="grid2 hidden" style="max-width:560px">
+          <label>Release date (optional)<input type="text" name="release_date" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD, e.g. 2027-03-01" autocomplete="off" /></label>
+          <label>Release time (Israel time)<input type="text" name="release_time" inputmode="numeric" maxlength="5" placeholder="HH:MM, e.g. 20:00" autocomplete="off" /></label>
+        </div>
+        <p class="hint" id="release-hint">When the countdown reaches zero the title opens for everyone by itself.</p>
 
         <div class="progress hidden" id="upload-progress" data-noi18n><div></div><span></span></div>
         <p class="form-error" role="alert" data-noi18n></p>
@@ -255,11 +272,40 @@
   </div>
 
   <div id="toast" class="toast" data-noi18n></div>
+  <!-- ============ PROFILE EDITOR ============ -->
+  <div id="pf" class="modal hidden" role="dialog" aria-modal="true">
+    <form class="modal-box pf-box" id="pf-form" novalidate>
+      <h2 id="pf-title">Add Profile</h2>
+      <div class="pf-row">
+        <div class="pf-preview" id="pf-preview" data-noi18n></div>
+        <label class="pf-name">Profile name<input name="name" maxlength="20" autocomplete="off" placeholder="Name" /></label>
+      </div>
+      <p class="pf-label">Choose an icon</p>
+      <div class="pf-avatars" id="pf-avatars" data-noi18n></div>
+      <p class="form-error" role="alert" data-noi18n></p>
+      <div class="pf-actions">
+        <button class="btn btn-white" type="submit">Save</button>
+        <button class="btn btn-ghost" type="button" id="pf-cancel">Cancel</button>
+        <button class="btn btn-ghost pf-del hidden" type="button" id="pf-delete">Delete Profile</button>
+      </div>
+      <p class="hint">Up to 5 profiles per account. Each one has its own My List and Continue Watching.</p>
+    </form>
+  </div>
+
+  <!-- ============ INTRO ============ -->
+  <div id="intro" class="intro hidden" aria-hidden="true">
+    <div class="intro-word" id="intro-word" data-noi18n></div>
+    <div class="intro-ribbons"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+
+  <!-- ============ HOVER PREVIEW ============ -->
+  <div id="hover-card" class="hover-card hidden" data-noi18n></div>
+
   <div id="loader" class="loader"><div class="logo">MANFLIX</div></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="config.js?v=5"></script>
-  <script src="i18n.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="config.js?v=6"></script>
+  <script src="i18n.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
