@@ -213,6 +213,15 @@
     "That trailer link isn't valid": "קישור הטריילר לא תקין",
     "Uploading trailer... {p}%": "מעלה טריילר... {p}%",
 
+    // ---------- title pages ----------
+    "About {title}": "על {title}",
+    "More Like This": "עוד בסגנון הזה",
+    "Share": "שיתוף",
+    "Release": "יציאה",
+    "Coming soon": "בקרוב",
+    "🔗 Link copied – share it with friends": "🔗 הקישור הועתק – שתפו אותו עם חברים",
+    "Copy this link:": "העתיקו את הקישור:",
+
     // ---------- install page ----------
     "▶ Open in browser": "▶ פתיחה בדפדפן",
     "Get the MANFLIX app": "האפליקציה של MANFLIX",

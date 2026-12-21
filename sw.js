@@ -1,6 +1,6 @@
 // MANFLIX service worker – makes the site installable and keeps the app shell available offline.
 // Network first (so updates show up right away); the cache is only a fallback.
-const CACHE = "manflix-v3";
+const CACHE = "manflix-v5";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "config.js", "i18n.js", "install.html", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
 
@@ -21,7 +21,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET" || url.origin !== location.origin) return;
   if (url.pathname.includes("/kit/")) return;
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: "no-cache" })
       .then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
         return res;

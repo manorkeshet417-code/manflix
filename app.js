@@ -153,6 +153,7 @@ function subscribeRealtime() {
       await loadContent();
       if (!$("#browse").classList.contains("hidden")) renderBrowse();
       if (!$("#admin").classList.contains("hidden")) renderAdmin();
+      if (titleOpen() && !$("#tp-trailer iframe, #tp-trailer video")) route();
     })
     .subscribe();
 }
@@ -247,6 +248,10 @@ function renderHero(c) {
     </div></div>`;
 }
 
+function cardInner(c) {
+  return `${thumbHTML(c)}<span class="card-logo">M</span>${liveNow(c) ? '<span class="badge-live">LIVE</span>' : ""}${soon(c) ? '<span class="badge-soon">COMING SOON</span>' : ""}
+         <div class="card-info"><b>${esc(c.title)}</b>${soon(c) ? `<small>${esc(soonText(c))}</small>` : `<small>${esc(kindName(c.kind))}</small> ${c.duration ? "· " + esc(c.duration) : ""}`}</div>`;
+}
 function addRow(parent, title, items, top10 = false, trailers = false) {
   if (!items.length) return;
   const row = document.createElement("section");
@@ -265,8 +270,7 @@ function addRow(parent, title, items, top10 = false, trailers = false) {
          <div class="card-info"><b>${esc(c.title)}</b><small>${esc(trailerName(c))}${soon(c) ? " · " + esc(soonText(c)) : ""}</small></div>`
       : top10
       ? `<div class="num">${i + 1}</div><div class="poster">${thumbHTML(c)}</div>`
-      : `${thumbHTML(c)}<span class="card-logo">M</span>${liveNow(c) ? '<span class="badge-live">LIVE</span>' : ""}${soon(c) ? '<span class="badge-soon">COMING SOON</span>' : ""}
-         <div class="card-info"><b>${esc(c.title)}</b>${soon(c) ? `<small>${esc(soonText(c))}</small>` : `<small>${esc(kindName(c.kind))}</small> ${c.duration ? "· " + esc(c.duration) : ""}`}</div>`;
+      : cardInner(c);
     track.appendChild(card);
   });
   const step = () => track.clientWidth * 0.85;
@@ -275,30 +279,117 @@ function addRow(parent, title, items, top10 = false, trailers = false) {
   parent.appendChild(row);
 }
 
-/* ---------------- detail modal ---------------- */
-function openDetail(id) {
+/* ---------------- title page ---------------- */
+/* ---------------- title pages (#/title/<name>-<id>) ---------------- */
+const slugOf = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+function titleHash(c) { const sl = slugOf(c.title); return `#/title/${sl ? sl + "-" : ""}${c.id.slice(-8)}`; }
+function titleLink(c) { return location.origin + location.pathname + titleHash(c); }
+function routeId() { const m = decodeURIComponent(location.hash).match(/^#\/title\/(?:.*-)?([0-9a-f]{8})$/i); return m ? m[1].toLowerCase() : null; }
+const titleOpen = () => !$("#title-page").classList.contains("hidden");
+
+function goTitle(id) {
   const c = state.content.find((x) => x.id === id);
   if (!c) return;
-  openDetail.id = id;
-  const inList = state.myList.has(c.id);
-  const top = $("#detail-top");
-  top.style.backgroundImage = posterOf(c) ? `url("${encodeURI(posterOf(c))}")` : "radial-gradient(ellipse at 70% 30%, rgba(229,9,20,.45), transparent 60%)";
-  top.innerHTML = `<div><h2>${esc(c.title)}</h2><div class="detail-actions">
-      ${primaryBtn(c)}
-      ${trailerBtn(c)}
-      ${soon(c) ? "" : `<button class="round" data-mylist="${c.id}" title="${inList ? t("Remove from My List") : t("Add to My List")}">${inList ? "✓" : "＋"}</button>`}
-    </div></div>`;
-  $("#detail-body").innerHTML = `<div>
-      ${soon(c) ? `<div class="soon-date">⏳ ${esc(soonText(c))}</div>` : ""}<div class="meta">${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : '<span class="match">' + t("New") + '</span>'}
-        ${c.year ? `<span>${esc(c.year)}</span>` : ""}${c.age_rating ? `<span class="age">${esc(c.age_rating)}</span>` : ""}
-        ${c.duration ? `<span>${esc(c.duration)}</span>` : ""}<span class="hd">HD</span></div>
-      <p>${esc(c.description) || t("No description.")}</p></div>
-    <div class="side-info">
-      <div>${t("Type")}: <span>${esc(kindName(c.kind))}</span></div>
-      <div>${t("Category")}: <span>${esc(catName(c.category))}</span></div>
-      <div>${t("Produced by")}: <span>Man Studio</span></div>
-      <div>${t("Views")}: <span>${c.views.toLocaleString(loc())}</span></div></div>`;
-  $("#detail").classList.remove("hidden");
+  if (!titleOpen()) goTitle.scroll = scrollY;
+  goTitle.inApp = true;
+  if (location.hash === titleHash(c)) renderTitlePage(c, true); else location.hash = titleHash(c);
+}
+function route() {
+  if (!state.user) return;
+  const rid = routeId();
+  const hits = rid ? state.content.filter((x) => x.id.endsWith(rid)) : [];
+  const c = hits.find((x) => titleHash(x) === decodeURIComponent(location.hash)) || hits[0];
+  if (c) { if ($("#browse").classList.contains("hidden")) show("browse"); renderTitlePage(c, true); }
+  else if (titleOpen()) closeTitlePage();
+}
+window.addEventListener("hashchange", route);
+function leaveTitlePage() {
+  if (goTitle.inApp && history.length > 1) { goTitle.inApp = false; history.back(); return; }
+  history.pushState("", "", location.pathname + location.search);
+  closeTitlePage();
+}
+function closeTitlePage() {
+  const page = $("#title-page");
+  stopInline(page);
+  page.classList.add("hidden"); page.innerHTML = ""; page.dataset.id = "";
+  $("#browse").classList.remove("on-title");
+  document.title = "MANFLIX";
+  window.scrollTo(0, goTitle.scroll || 0); goTitle.scroll = 0;
+}
+function related(c) {
+  const score = (x) => (x.category === c.category ? 2 : 0) + (x.kind === c.kind ? 1 : 0);
+  return state.content.filter((x) => x.id !== c.id)
+    .sort((x, y) => score(y) - score(x) || (y.views || 0) - (x.views || 0)).slice(0, 12);
+}
+function renderTitlePage(c, fresh = false) {
+  const page = $("#title-page");
+  const same = page.dataset.id === c.id && titleOpen();
+  stopInline(page);
+  page.dataset.id = c.id;
+  $("#browse").classList.add("on-title");
+  page.classList.remove("hidden");
+  document.title = `${c.title} – MANFLIX`;
+  const inList = state.myList.has(c.id), poster = posterOf(c), more = related(c);
+  const bg = poster ? `background-image:url('${encodeURI(poster)}')` : "";
+  const facts = [
+    [t("Type"), kindName(c.kind)], [t("Category"), catName(c.category)],
+    c.year && [t("Year"), c.year], c.age_rating && [t("Age rating"), c.age_rating], c.duration && [t("Duration"), c.duration],
+    soon(c) && [t("Release"), c.release_date ? fmtDate(c.release_date) : t("Coming soon")],
+    hasTrailer(c) && [t("Trailer"), trailerName(c)],
+    [t("Produced by"), "Man Studio"], !soon(c) && [t("Views"), (c.views || 0).toLocaleString(loc())],
+  ].filter(Boolean);
+  page.innerHTML = `
+    <section class="tp-hero">
+      <div class="tp-bg" style="${bg}"></div>
+      <div class="tp-in">
+        <button class="tp-back" data-tp-back>${t("← Back to browsing")}</button>
+        <div class="tp-kind"><span class="tp-m">M</span>${esc(kindName(c.kind).toUpperCase())}</div>
+        <h1>${esc(c.title)}</h1>
+        <div class="meta">${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : '<span class="match">' + t("New") + "</span>"}
+          ${c.year ? `<span>${esc(c.year)}</span>` : ""}${c.age_rating ? `<span class="age">${esc(c.age_rating)}</span>` : ""}
+          ${c.duration ? `<span>${esc(c.duration)}</span>` : ""}<span class="hd">HD</span></div>
+        ${soon(c) ? `<div class="soon-date">⏳ ${esc(soonText(c))}</div>` : ""}
+        <p class="tp-desc">${esc(c.description) || t("No description.")}</p>
+        <div class="hero-actions">
+          ${primaryBtn(c)}
+          ${trailerBtn(c)}
+          ${soon(c) ? "" : `<button class="round" data-mylist="${c.id}" title="${inList ? t("Remove from My List") : t("Add to My List")}">${inList ? "✓" : "＋"}</button>`}
+          <button class="round" data-share="${c.id}" title="${t("Share")}" aria-label="${t("Share")}">🔗</button>
+        </div>
+      </div>
+      ${poster ? `<div class="tp-poster" style="${bg}"></div>` : ""}
+    </section>
+    ${hasTrailer(c) ? `<section class="tp-section"><h3>🎞 ${esc(trailerName(c))}</h3>
+      <div class="tp-trailer" id="tp-trailer"><button class="tp-cover" data-inline="${c.id}" style="${bg}" aria-label="${t("Play")} ${esc(trailerName(c))}"><span>▶</span><b>${t("Play")} ${esc(trailerName(c))}</b></button></div>
+      <a class="tp-ext hidden" id="tp-ext" target="_blank" rel="noopener">${t("▶ Not loading? Open on YouTube")}</a></section>` : ""}
+    <section class="tp-section"><h3>${t("About {title}", { title: esc(c.title) })}</h3>
+      <dl class="tp-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></section>
+    ${more.length ? `<section class="tp-section"><h3>${t("More Like This")}</h3><div class="tp-grid">${more.map((x) => `<div class="card" data-info="${x.id}">${cardInner(x)}</div>`).join("")}</div></section>` : ""}`;
+  if (fresh && !same) window.scrollTo(0, 0);
+}
+function stopInline(root) {
+  const st = $("#tp-trailer", root);
+  if (st && st._hls) { st._hls.destroy(); st._hls = null; }
+}
+async function playInline(id) {
+  const c = state.content.find((x) => x.id === id), stage = $("#tp-trailer");
+  if (!c || !stage) return;
+  stage.innerHTML = `<p class="player-msg">${t("Loading...")}</p>`;
+  let src = null;
+  try { src = await sourceOf(c, true); } catch { src = null; }
+  if (!src) { stage.innerHTML = `<p class="player-msg">${t("Couldn't load the video.")}</p>`; return; }
+  const ext = $("#tp-ext");
+  ext.classList.toggle("hidden", !src.yt);
+  if (src.yt) ext.href = `https://www.youtube.com/watch?v=${src.yt}`;
+  await mountSource(stage, src, `${c.title} – ${trailerName(c)}`);
+}
+async function shareTitle(id) {
+  const c = state.content.find((x) => x.id === id);
+  if (!c) return;
+  const url = titleLink(c);
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) { try { await navigator.share({ title: `${c.title} – MANFLIX`, url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  try { await navigator.clipboard.writeText(url); toast(t("🔗 Link copied – share it with friends")); }
+  catch { prompt(t("Copy this link:"), url); }
 }
 
 async function toggleMyList(id, btn) {
@@ -363,7 +454,6 @@ async function play(id, trailer = false) {
   if (!c) return;
   if (trailer && !hasTrailer(c)) return;
   if (!trailer && soon(c)) return toast(t("⏳ {when} – not available to watch yet", { when: soonText(c) }));
-  $("#detail").classList.add("hidden");
   const stage = $("#player-stage");
   stage.innerHTML = `<p class="player-msg">${t("Loading...")}</p>`;
   $("#player-title").textContent = trailer ? `${c.title} – ${trailerName(c)}` : c.title;
@@ -372,20 +462,27 @@ async function play(id, trailer = false) {
   if (!trailer) sb.rpc("add_view", { cid: c.id });
 
   let src = null;
-  const path = trailer ? c.trailer_path : c.video_path, link = trailer ? c.trailer_url : c.video_url;
-  if (path) {
-    const { data, error } = await sb.storage.from("videos").createSignedUrl(path, 60 * 60 * 6);
-    if (error) { stage.innerHTML = `<p class="player-msg">${t("Couldn't load the video.")}</p>`; return; }
-    src = { type: "video", src: data.signedUrl };
-  } else if (link) src = parseSource(link);
+  try { src = await sourceOf(c, trailer); } catch { stage.innerHTML = `<p class="player-msg">${t("Couldn't load the video.")}</p>`; return; }
 
   if (!src) { stage.innerHTML = `<p class="player-msg">${c.kind === "live" ? t("The stream hasn't started yet – check back soon!") : t("This title doesn't have a video yet.")}</p>`; return; }
 
   const ext = $("#player-ext");
   ext.classList.toggle("hidden", !src.yt);
   if (src.yt) ext.href = `https://www.youtube.com/watch?v=${src.yt}`;
+  await mountSource(stage, src, c.title);
+}
+async function sourceOf(c, trailer) {
+  const path = trailer ? c.trailer_path : c.video_path, link = trailer ? c.trailer_url : c.video_url;
+  if (path) {
+    const { data, error } = await sb.storage.from("videos").createSignedUrl(path, 60 * 60 * 6);
+    if (error) throw error;
+    return { type: "video", src: data.signedUrl };
+  }
+  return link ? parseSource(link) : null;
+}
+async function mountSource(stage, src, title) {
   if (src.type === "iframe") {
-    stage.innerHTML = `<iframe src="${esc(src.src)}" title="${esc(c.title)}" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>`;
+    stage.innerHTML = `<iframe src="${esc(src.src)}" title="${esc(title)}" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>`;
   } else {
     stage.innerHTML = `<video controls autoplay playsinline></video>`;
     const v = $("video", stage);
@@ -393,7 +490,7 @@ async function play(id, trailer = false) {
       await loadScript("https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js");
       const hls = new window.Hls();
       hls.loadSource(src.src); hls.attachMedia(v);
-      play._hls = hls;
+      stage._hls = hls;
     } else v.src = src.src;
   }
 }
@@ -401,7 +498,7 @@ function closePlayer() {
   $("#player").classList.add("hidden");
   $("#player-ext").classList.add("hidden");
   $("#player-stage").innerHTML = "";
-  if (play._hls) { play._hls.destroy(); play._hls = null; }
+  const st = $("#player-stage"); if (st._hls) { st._hls.destroy(); st._hls = null; }
   document.body.style.overflow = "";
 }
 function loadScript(src) {
@@ -704,7 +801,7 @@ document.addEventListener("manflix:lang", () => {
   $$(".eye").forEach((b) => (b.title = b.ariaLabel = b.classList.contains("on") ? t("Hide password") : t("Show password")));
   if (state.user && !$("#browse").classList.contains("hidden")) renderBrowse();
   if (state.user && !$("#admin").classList.contains("hidden")) renderAdmin();
-  if (!$("#detail").classList.contains("hidden") && openDetail.id) openDetail(openDetail.id);
+  if (state.user && titleOpen()) route();
   if (!$("#legal").classList.contains("hidden") && openLegal.which) openLegal(openLegal.which);
   if (f.video_url.value && !$("#yt-preview").classList.contains("hidden")) onVideoUrl();
 });
@@ -734,10 +831,18 @@ document.addEventListener("click", (e) => {
   const ml = e.target.closest("[data-mylist]");
   if (ml) { toggleMyList(ml.dataset.mylist, ml); return; }
   const info = e.target.closest("[data-info]");
-  if (info) { openDetail(info.dataset.info); return; }
+  if (info) { goTitle(info.dataset.info); return; }
+  if (e.target.closest("[data-tp-back]")) { leaveTitlePage(); return; }
+  const inl = e.target.closest("[data-inline]");
+  if (inl) { playInline(inl.dataset.inline); return; }
+  const sh = e.target.closest("[data-share]");
+  if (sh) { shareTitle(sh.dataset.share); return; }
   if (e.target.closest("[data-close]") || e.target.classList.contains("modal")) { e.target.closest(".modal").classList.add("hidden"); return; }
   const tab = e.target.closest("[data-tab]");
-  if (tab) { state.tab = tab.dataset.tab; renderBrowse(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  if (tab) {
+    if (titleOpen()) { history.pushState("", "", location.pathname + location.search); goTitle.scroll = 0; closeTitlePage(); }
+    state.tab = tab.dataset.tab; renderBrowse(); window.scrollTo({ top: 0, behavior: "smooth" });
+  }
   if (e.target.closest("#avatar")) $("#profile").classList.toggle("open");
 });
 document.addEventListener("keydown", (e) => {
@@ -748,7 +853,10 @@ document.addEventListener("keydown", (e) => {
 });
 window.addEventListener("scroll", () => $("#nav").classList.toggle("solid", scrollY > 60));
 $("#search-toggle").onclick = () => { $(".search").classList.toggle("open"); $("#search-input").focus(); };
-$("#search-input").addEventListener("input", (e) => { state.query = e.target.value.trim(); renderBrowse(); });
+$("#search-input").addEventListener("input", (e) => {
+  if (titleOpen()) { history.pushState("", "", location.pathname + location.search); goTitle.scroll = 0; closeTitlePage(); }
+  state.query = e.target.value.trim(); renderBrowse();
+});
 
 /* ---------------- boot ---------------- */
 async function onSession(session) {
@@ -762,7 +870,7 @@ async function onSession(session) {
   await loadProfile();
   await loadContent();
   subscribeRealtime();
-  show("browse"); renderBrowse();
+  show("browse"); renderBrowse(); route();
   if (state.profile?.is_admin) toast(t("👑 Welcome, {name} – admin mode on", { name: state.profile.username }));
 }
 
