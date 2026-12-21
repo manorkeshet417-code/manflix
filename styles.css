@@ -318,3 +318,14 @@ legend { padding: 0 8px; color: #fff; font-weight: 700; }
 [dir=rtl] .player-title { text-align: center; }
 [dir=rtl] .panel input[name=age_rating], [dir=rtl] .panel input[name=thumbnail_url], [dir=rtl] .panel input[name=release_date],
 [dir=rtl] .panel input[name=year] { direction: ltr; text-align: right; }
+
+/* ---------- trailers ---------- */
+.trailer-current { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #202020; border: 1px solid #333; border-radius: 6px; padding: 8px 12px; margin: 0 0 12px; font-size: 14px; color: #ddd; }
+.trailer-current button { background: none; border: 1px solid #555; color: #fff; border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 13px; }
+.trailer-current button:hover { border-color: var(--red); color: var(--red); }
+.btn-trailer { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.45); }
+.btn-trailer:hover { background: rgba(255,255,255,.26); }
+.badge-trailer { position: absolute; bottom: 8px; left: 8px; background: rgba(0,0,0,.78); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 3px; letter-spacing: .3px; }
+[dir=rtl] .badge-trailer { left: auto; right: 8px; }
+.card:has(.badge-soon) .badge-trailer { bottom: 34px; }
+.row.trailers .card .card-play { position: absolute; inset: 0; display: grid; place-items: center; font-size: 34px; color: #fff; text-shadow: 0 2px 14px #000; opacity: .85; pointer-events: none; }

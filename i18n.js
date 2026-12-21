@@ -195,6 +195,24 @@
     "Published on MANFLIX ✓": "פורסם ב-MANFLIX ✓",
     "Save failed: ": "השמירה נכשלה: ",
 
+    // ---------- trailers ----------
+    "Trailer": "טריילר",
+    "Teaser": "טיזר",
+    "🎞 Trailers & Teasers": "🎞 טריילרים וטיזרים",
+    "🎞 Trailer / teaser (optional)": "🎞 טריילר / טיזר (לא חובה)",
+    "🎞 Trailer": "🎞 טריילר",
+    "✨ Teaser": "✨ טיזר",
+    "Trailer link (YouTube / Vimeo / mp4)": "קישור לטריילר (YouTube / Vimeo / mp4)",
+    "Paste a YouTube link to the trailer": "הדביקו קישור מיוטיוב לטריילר",
+    "Or upload a trailer file": "או העלאת קובץ טריילר",
+    'Viewers can watch the trailer even while the title is COMING SOON. It shows up in the "Trailers & Teasers" row.':
+      'אפשר לצפות בטריילר גם כשהכותר עדיין COMING SOON. הוא יופיע בשורה "טריילרים וטיזרים".',
+    "A trailer file is uploaded": "הועלה קובץ טריילר",
+    "Remove trailer": "הסרת הטריילר",
+    "The trailer file is over 50MB. Upload a smaller file or use a link.": "קובץ הטריילר גדול מ-50MB. העלו קובץ קטן יותר או השתמשו בקישור.",
+    "That trailer link isn't valid": "קישור הטריילר לא תקין",
+    "Uploading trailer... {p}%": "מעלה טריילר... {p}%",
+
     // ---------- install page ----------
     "▶ Open in browser": "▶ פתיחה בדפדפן",
     "Get the MANFLIX app": "האפליקציה של MANFLIX",

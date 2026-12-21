@@ -186,6 +186,22 @@
           <p class="hint">For a live stream, paste a YouTube Live, Twitch or HLS (m3u8) link. On the Supabase free plan video files are limited to 50MB – use a link for larger files.</p>
         </fieldset>
 
+        <fieldset>
+          <legend>🎞 Trailer / teaser (optional)</legend>
+          <div class="grid2">
+            <label>Type
+              <select name="trailer_kind">
+                <option value="trailer">🎞 Trailer</option>
+                <option value="teaser">✨ Teaser</option>
+              </select>
+            </label>
+            <label>Trailer link (YouTube / Vimeo / mp4)<input name="trailer_url" type="url" placeholder="Paste a YouTube link to the trailer" /></label>
+            <label>Or upload a trailer file<span class="file-pick"><input type="file" name="trailer_file" accept="video/*" /><span class="fp-btn">Choose file</span><span class="fp-name" data-noi18n>No file chosen</span></span></label>
+          </div>
+          <div class="trailer-current hidden" id="trailer-current" data-noi18n></div>
+          <p class="hint">Viewers can watch the trailer even while the title is COMING SOON. It shows up in the "Trailers &amp; Teasers" row.</p>
+        </fieldset>
+
         <div class="toggles">
           <label class="check"><input type="checkbox" name="featured" /><span>⭐ Feature in the main banner</span></label>
           <label class="check"><input type="checkbox" name="is_live" /><span>🔴 On air now (LIVE)</span></label>
