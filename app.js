@@ -11,10 +11,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const state = { user: null, profile: null, content: [], myList: new Set(), progress: new Map(), vps: [], vp: null, tab: "home", query: "", channel: null };
-const KIND = { movie: "Movie", video: "Video", live: "Live stream" };
+const state = { user: null, profile: null, content: [], myList: new Set(), progress: new Map(), vps: [], vp: null, eps: [], likes: new Set(), stats: new Map(), season: {}, hero: null, guest: false, tab: "home", query: "", channel: null };
+const KIND = { movie: "Movie", video: "Video", live: "Live stream", series: "Series", episode: "Episode" };
 const t = (s, v) => (window.I18N ? window.I18N.t(s, v) : s);
-const kindName = (k) => t(KIND[k] || k);
+const kindName = (k) => (k === "series" && window.I18N?.lang === "he" ? t("kind_series") : t(KIND[k] || k));
 const catName = (c) => t((c || "General").trim());
 const loc = () => (window.I18N ? window.I18N.locale() : "en-US");
 const rtl = () => document.documentElement.dir === "rtl";
@@ -56,13 +56,192 @@ function hasTrailer(c) { return !!(c.trailer_url || c.trailer_path); }
 function trailerName(c) { return c.trailer_kind === "teaser" ? t("Teaser") : t("Trailer"); }
 function trailerBtn(c) { return hasTrailer(c) ? `<button class="btn btn-trailer" data-trailer="${c.id}">▶ ${trailerName(c)}</button>` : ""; }
 function primaryBtn(c) {
+  if (state.guest) return `<button class="btn btn-red" data-go="signup">${soon(c) ? t("Sign up free") : t("Sign up free to watch")}</button>`;
   if (soon(c)) {
     const inList = state.myList.has(c.id);
     return `<button class="btn btn-white" data-mylist="${c.id}" data-soon="1">${inList ? t("✓ Saved to My List") : t("🔔 Remind Me")}</button>`;
   }
+  if (c.kind === "series") {
+    const e = currentEp(c);
+    return e ? `<button class="btn btn-white" data-play="${c.id}">▶ ${resumable(e) ? t("Resume") : t("Play")} ${esc(epCode(e))}</button>` : "";
+  }
   if (resumable(c)) return `<button class="btn btn-white" data-play="${c.id}">▶ ${t("Resume")}</button>`;
   return `<button class="btn btn-white" data-play="${c.id}">▶ ${liveNow(c) ? t("Watch Live") : t("Play")}</button>`;
 }
+
+/* ---------------- series & episodes ---------------- */
+// state.content holds what the site lists; episodes live in state.eps and are reached through their series
+function byId(id) { return state.content.find((x) => x.id === id) || state.eps.find((x) => x.id === id); }
+function setContent(rows) {
+  state.eps = rows.filter((r) => r.kind === "episode").sort((a, b) => a.season - b.season || a.episode - b.episode);
+  state.content = rows.filter((r) => r.kind !== "episode");
+  state.content.forEach((c) => { if (c.kind === "series") c.views = (c.views || 0) + epsOf(c).reduce((n, e) => n + (e.views || 0), 0); });
+}
+function epsOf(c) { return state.eps.filter((e) => e.series_id === c.id); }
+function seriesOf(e) { return state.content.find((x) => x.id === e.series_id); }
+function epCode(e) { return t("S{s}:E{e}", { s: e.season, e: e.episode }); }
+function playable(e) { return !soon(e) && !!(e.video_url || e.video_path); }
+function nextAfter(e) {
+  const list = state.eps.filter((x) => x.series_id === e.series_id), n = list[list.findIndex((x) => x.id === e.id) + 1];
+  return n && playable(n) ? n : null;
+}
+function lastTouched(c) {
+  const own = (e) => state.progress.get(e.id);
+  return epsOf(c).filter(own).sort((a, b) => (own(b).updated_at || "").localeCompare(own(a).updated_at || ""))[0] || null;
+}
+// the episode a viewer should get when pressing Play on a series
+function currentEp(c) {
+  const eps = epsOf(c).filter(playable), last = lastTouched(c);
+  if (!last || !playable(last)) return eps[0] || null;
+  if (resumable(last)) return last;
+  return state.progress.get(last.id).finished ? nextAfter(last) || eps[0] : last;
+}
+function lenText(c) {
+  if (c.kind !== "series") return c.duration || "";
+  const n = epsOf(c).length;
+  return n === 1 ? t("1 episode") : t("{n} episodes", { n });
+}
+function leftLabel(c) { return (c.kind === "series" && currentEp(c) ? epCode(currentEp(c)) + " · " : "") + leftText(c); }
+function episodesHTML(c) {
+  const eps = epsOf(c), seasons = [...new Set(eps.map((e) => e.season))];
+  if (!eps.length) return `<section class="tp-section" id="tp-eps"><h3>${t("Episodes")}</h3><p class="hint">${t("The first episodes are on their way.")}</p></section>`;
+  const cur = currentEp(c);
+  let sn = state.season[c.id];
+  if (!seasons.includes(sn)) sn = cur ? cur.season : seasons[0];
+  return `<section class="tp-section" id="tp-eps"><h3>${t("Episodes")}</h3>
+    ${seasons.length > 1 ? `<div class="ep-seasons">${seasons.map((x) => `<button type="button" class="${x === sn ? "on" : ""}" data-season="${x}" data-series="${c.id}">${t("Season {n}", { n: x })}</button>`).join("")}</div>` : ""}
+    <div class="ep-list">${eps.filter((e) => e.season === sn).map((e) => {
+      const poster = posterOf(e) || posterOf(c), done = prog(e)?.finished && !resumable(e);
+      const act = soon(e) ? "disabled" : state.guest ? 'data-go="signup"' : playable(e) ? `data-play="${e.id}"` : "disabled";
+      return `<button type="button" class="ep ${cur && cur.id === e.id && !state.guest ? "current" : ""}" ${act}>
+        <span class="ep-n">${e.episode}</span>
+        <span class="ep-thumb" style="${poster ? `background-image:url('${encodeURI(poster)}')` : ""}"><i>${soon(e) ? "⏳" : state.guest ? "🔒" : "▶"}</i>${progressBar(e)}</span>
+        <span class="ep-body"><b>${esc(e.title)}</b><small>${esc([soon(e) ? soonText(e) : resumable(e) ? leftText(e) : done ? t("✓ Watched") : "", e.duration && `\u2068${e.duration}\u2069`].filter(Boolean).join(" · "))}</small>
+          <span class="ep-desc">${esc(e.description)}</span></span></button>`;
+    }).join("")}</div></section>`;
+}
+// "next episode in 5…" card at the end of an episode
+let nextTimer = null;
+function cancelNext() { clearInterval(nextTimer); nextTimer = null; $("#next-ep").classList.add("hidden"); $("#next-ep").innerHTML = ""; }
+function offerNext(e) {
+  if (e.kind !== "episode" || nextTimer || $("#player").classList.contains("hidden")) return;
+  const n = nextAfter(e);
+  if (!n) return;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  let left = 5;
+  const box = $("#next-ep"), poster = posterOf(n) || posterOf(seriesOf(n) || n);
+  box.innerHTML = `<div class="ne-img" style="${poster ? `background-image:url('${encodeURI(poster)}')` : ""}"></div>
+    <div class="ne-body"><small id="ne-count">${t("Next episode in {n}", { n: left })}</small><b>${esc(epCode(n))} · ${esc(n.title)}</b>
+    <div class="ne-acts"><button type="button" class="btn btn-white btn-sm" data-next-play="${n.id}">▶ ${t("Play now")}</button><button type="button" class="btn btn-gray btn-sm" data-next-cancel>${t("Cancel")}</button></div></div>`;
+  box.classList.remove("hidden");
+  nextTimer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) return play(n.id);
+    $("#ne-count").textContent = t("Next episode in {n}", { n: left });
+  }, 1000);
+}
+
+/* ---------------- likes ---------------- */
+function likeBtn(c) {
+  if (soon(c) || !state.vp) return "";
+  const on = state.likes.has(c.id);
+  return `<button type="button" class="like-btn ${on ? "on" : ""}" data-like="${c.id}" aria-pressed="${on}" title="${on ? t("Remove like") : t("Like")}">👍 <span>${(c.likes || 0).toLocaleString(loc())}</span></button>`;
+}
+async function toggleLike(id) {
+  const c = byId(id);
+  if (!c || !state.vp || toggleLike.busy) return;
+  toggleLike.busy = true;
+  const has = state.likes.has(id);
+  const paint = () => $$(`[data-like="${id}"]`).forEach((b) => (b.outerHTML = likeBtn(c)));
+  const flip = (on, d) => { on ? state.likes.add(id) : state.likes.delete(id); c.likes = Math.max(0, (c.likes || 0) + d); paint(); };
+  flip(!has, has ? -1 : 1);
+  const { error } = has
+    ? await sb.from("title_likes").delete().eq("content_id", id).eq("profile_id", state.vp.id)
+    : await sb.from("title_likes").insert({ content_id: id, profile_id: state.vp.id });
+  toggleLike.busy = false;
+  if (error) { flip(has, has ? 1 : -1); toast(t("Couldn't save your like"), true); }
+}
+
+/* ---------------- guests: a shared title page without an account ---------------- */
+function findRoute() {
+  const rid = routeId();
+  if (!rid) return null;
+  const hits = [...state.content, ...state.eps].filter((x) => x.id.endsWith(rid));
+  let hash = location.hash; try { hash = decodeURIComponent(hash); } catch {}
+  const c = hits.find((x) => titleHash(x) === hash) || hits[0];
+  return c && c.kind === "episode" ? seriesOf(c) : c || null;
+}
+async function enterGuest() {
+  const { data, error } = await sb.rpc("public_titles");
+  if (error || !data || state.user) { if (error) console.error(error); return false; }
+  setContent(data);
+  const c = findRoute();
+  if (!c) { setContent([]); return false; }
+  state.guest = true;
+  document.body.classList.add("guest");
+  show("browse"); renderTitlePage(c, true);
+  return true;
+}
+function exitGuest() {
+  if (!state.guest) return;
+  if (titleOpen()) closeTitlePage();
+  state.guest = false; setContent([]);
+  document.body.classList.remove("guest");
+}
+
+/* ---------------- banner video ---------------- */
+function ytPreviewSrc(id, start) {
+  const q = new URLSearchParams({ autoplay: "1", mute: "1", controls: "0", modestbranding: "1", rel: "0", playsinline: "1", loop: "1", playlist: id, disablekb: "1", iv_load_policy: "3", enablejsapi: "1" });
+  if (start) q.set("start", start);
+  if (location.protocol.startsWith("http")) q.set("origin", location.origin);
+  return `https://www.youtube.com/embed/${id}?${q}`;
+}
+function ytCmd(frame, func, args = []) { try { frame.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "*"); } catch {} }
+let heroTimer = null;
+function stopHero() {
+  clearTimeout(heroTimer);
+  $$("#hero .hero-media, #hero .hero-sound").forEach((el) => el.remove());
+  $("#hero").classList.remove("playing");
+}
+function startHero(c) {
+  clearTimeout(heroTimer);
+  const h = $("#hero"), ps = c && previewSource(c);
+  if (!ps || $(".hero-media", h)) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.connection?.saveData) return;
+  heroTimer = setTimeout(async () => {
+    const ok = () => h.dataset.id === c.id && h.offsetParent && !$(".hero-media", h) && $("#player").classList.contains("hidden");
+    if (!ok()) return;
+    let src = null;
+    try { src = await sourceOf(c, ps.trailer); } catch {}
+    if (!src || !ok() || (!src.yt && src.type !== "video")) return;
+    const box = document.createElement("div");
+    box.className = "hero-media";
+    box.innerHTML = src.yt
+      ? `<iframe class="hero-vid auto-vid" src="${ytPreviewSrc(src.yt)}" title="" tabindex="-1" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>`
+      : `<video class="hero-vid" muted autoplay loop playsinline src="${esc(src.src)}"></video>`;
+    h.prepend(box);
+    const v = $(".hero-vid", box), snd = document.createElement("button");
+    snd.type = "button"; snd.className = "hero-sound"; snd.textContent = "🔇";
+    snd.title = snd.ariaLabel = t("Sound on");
+    snd.onclick = () => {
+      const on = snd.textContent === "🔇";
+      if (src.yt) { ytCmd(v, on ? "unMute" : "mute"); if (on) ytCmd(v, "setVolume", [70]); } else v.muted = !on;
+      v.dataset.sound = on ? "1" : "";
+      snd.textContent = on ? "🔊" : "🔇";
+      snd.title = snd.ariaLabel = on ? t("Sound off") : t("Sound on");
+    };
+    h.append(snd);
+    if (src.yt) v.addEventListener("load", () => { try { v.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1 }), "*"); } catch {} });
+    else { v.muted = true; v.addEventListener("playing", () => { v.classList.add("on"); h.classList.add("playing"); }, { once: true }); }
+  }, 1200);
+}
+// pause the banner while it is off screen (scrolled away, or another page is open)
+if ("IntersectionObserver" in window) new IntersectionObserver(([en]) => {
+  const v = $("#hero .hero-vid");
+  if (!v) return;
+  if (v.tagName === "VIDEO") en.isIntersecting ? v.play().catch(() => {}) : v.pause();
+  else ytCmd(v, en.isIntersecting ? "playVideo" : "pauseVideo");
+}, { threshold: 0.15 }).observe($("#hero"));
 
 /* ---------------- release moments (Israel time) ---------------- */
 const IL = "Asia/Jerusalem";
@@ -98,14 +277,15 @@ function countdownHTML(c) {
 }
 function tick() {
   $$("[data-cd]").forEach((el) => {
-    const c = state.content.find((x) => x.id === el.dataset.cd);
+    const c = byId(el.dataset.cd);
     if (!c) return;
     const v = cdParts(c);
     $$("b", el).forEach((b, i) => { const s = String(v[i]).padStart(2, "0"); if (b.textContent !== s) b.textContent = s; });
   });
-  const ids = state.content.filter(soon).map((c) => c.id).join();
-  if (tick.last !== undefined && ids !== tick.last && state.vp) {
-    if (ids.split(",").filter(Boolean).length < tick.last.split(",").filter(Boolean).length) toast(t("🎉 Out now on MANFLIX!"));
+  const ids = [...state.content, ...state.eps].filter(soon).map((c) => c.id).join();
+  if (tick.last !== undefined && ids !== tick.last && (state.vp || state.guest)) {
+    // announce only titles that really opened, not ones that were deleted
+    if (tick.last.split(",").some((id) => id && byId(id) && !soon(byId(id)))) toast(t("🎉 Out now on MANFLIX!"));
     refreshViews();
   }
   tick.last = ids;
@@ -118,27 +298,34 @@ function refreshViews() {
 }
 
 /* ---------------- watch progress ---------------- */
-function prog(c) { return state.progress.get(c.id); }
+function prog(c) { if (c.kind === "series") { const e = currentEp(c); return e ? state.progress.get(e.id) : undefined; } return state.progress.get(c.id); }
 function resumable(c) { const p = prog(c); return !!(p && p.duration > 0 && p.position > 5 && p.position < p.duration - 20); }
 function pct(c) { const p = prog(c); return p && p.duration ? Math.min(100, Math.max(2, (p.position / p.duration) * 100)) : 0; }
 function fmtClock(sec) { sec = Math.floor(sec); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); }
 function leftText(c) { const p = prog(c); const m = Math.max(1, Math.round((p.duration - p.position) / 60)); return t("{m} min left", { m }); }
 function progressBar(c) { return resumable(c) ? `<div class="card-progress"><i style="width:${pct(c)}%"></i></div>` : ""; }
 async function saveProgress(c, position, duration) {
-  if (!state.vp || !c || !duration || !isFinite(duration) || duration < 30) return;
-  if (position / duration > 0.95) {
-    state.progress.delete(c.id);
-    await sb.from("watch_progress").delete().eq("profile_id", state.vp.id).eq("content_id", c.id);
-    return;
-  }
-  if (position < 5) return;
-  const row = { profile_id: state.vp.id, content_id: c.id, position, duration, updated_at: new Date().toISOString() };
+  if (!state.vp || !c || !duration || !isFinite(duration)) return;
+  const done = position / duration > 0.95, old = state.progress.get(c.id);
+  if (!done && (duration < 30 || position < 5)) return;
+  const row = {
+    profile_id: state.vp.id, content_id: c.id, position: done ? 0 : position, duration,
+    finished: done || !!old?.finished, max_pct: done ? 100 : Math.min(100, Math.max(old?.max_pct || 0, (position / duration) * 100)),
+    updated_at: new Date().toISOString(),
+  };
   state.progress.set(c.id, row);
   const { error } = await sb.from("watch_progress").upsert(row, { onConflict: "profile_id,content_id" });
   if (error) console.warn("progress", error);
 }
 function continueList(list) {
-  return list.filter((c) => resumable(c) && !soon(c)).sort((a, b) => (prog(b).updated_at || "").localeCompare(prog(a).updated_at || ""));
+  const last = (c) => { const x = c.kind === "series" ? lastTouched(c) : c; return x ? state.progress.get(x.id) : null; };
+  const keep = (c) => {
+    if (soon(c)) return false;
+    if (c.kind !== "series") return resumable(c);
+    const e = lastTouched(c);
+    return !!e && (resumable(e) || !!(state.progress.get(e.id).finished && nextAfter(e)));
+  };
+  return list.filter(keep).sort((a, b) => (last(b).updated_at || "").localeCompare(last(a).updated_at || ""));
 }
 // Tracks the main player: <video> directly, YouTube through the IFrame API
 const tracker = {
@@ -157,6 +344,12 @@ const tracker = {
     return null;
   },
   flush() { const r = this.read(); if (r && r[0] && Math.abs(r[0] - this.last[0]) > 1) { this.last = r; saveProgress(this.c, r[0], r[1]); } },
+  ended() {
+    const c = this.c, r = this.read(), d = (r && r[1]) || 0;
+    if (!c) return;
+    if (d) { this.last = [d, d]; saveProgress(c, d, d); }
+    offerNext(c);
+  },
   start(c, stage) {
     this.c = c; this.last = [0, 0];
     this.video = $("video", stage);
@@ -164,10 +357,13 @@ const tracker = {
     if (iframe && /youtube\.com\/embed/.test(iframe.src)) {
       loadScript("https://www.youtube.com/iframe_api").then(() => waitFor(() => window.YT && window.YT.Player)).then(() => {
         if (this.c !== c || !iframe.isConnected) return;
-        this.yt = new window.YT.Player(iframe, { events: { onStateChange: (e) => { if (e.data === 2 || e.data === 0) this.flush(); } } });
+        this.yt = new window.YT.Player(iframe, { events: { onStateChange: (e) => { if (e.data === 2) this.flush(); if (e.data === 0) this.ended(); } } });
       }).catch(() => {});
     }
-    if (this.video) this.video.addEventListener("pause", () => this.flush());
+    if (this.video) {
+      this.video.addEventListener("pause", () => this.flush());
+      this.video.addEventListener("ended", () => this.ended());
+    }
     this.timer = setInterval(() => this.flush(), 5000);
   },
 };
@@ -195,11 +391,13 @@ async function loadViewerProfiles() {
   state.vps = data;
 }
 async function loadMine() {
-  if (!state.vp) { state.myList = new Set(); state.progress = new Map(); return; }
-  const [{ data: list }, { data: pr }] = await Promise.all([
+  if (!state.vp) { state.myList = new Set(); state.progress = new Map(); state.likes = new Set(); return; }
+  const [{ data: list }, { data: pr }, { data: lk }] = await Promise.all([
     sb.from("my_list").select("content_id").eq("profile_id", state.vp.id),
     sb.from("watch_progress").select("*").eq("profile_id", state.vp.id),
+    sb.from("title_likes").select("content_id").eq("profile_id", state.vp.id),
   ]);
+  state.likes = new Set((lk || []).map((r) => r.content_id));
   state.myList = new Set((list || []).map((r) => r.content_id));
   state.progress = new Map((pr || []).map((r) => [r.content_id, r]));
 }
@@ -344,7 +542,7 @@ function previewSource(c) {
 }
 function openPreview(card) {
   const id = card.dataset.info || card.dataset.play || card.dataset.trailer;
-  const c = state.content.find((x) => x.id === id);
+  const c = byId(id);
   if (!c || !card.isConnected) return;
   const r = card.getBoundingClientRect();
   if (r.width < 60) return;
@@ -361,12 +559,13 @@ function openPreview(card) {
         ${soon(c) ? `<button class="round white" data-mylist="${c.id}" data-soon="1" title="${t("🔔 Remind Me")}">${inList ? "✓" : "🔔"}</button>`
           : `<button class="round white" data-play="${c.id}" title="${t("Play")}">▶</button><button class="round" data-mylist="${c.id}" title="${inList ? t("Remove from My List") : t("Add to My List")}">${inList ? "✓" : "＋"}</button>`}
         ${hasTrailer(c) ? `<button class="round" data-trailer="${c.id}" title="${esc(trailerName(c))}">🎞</button>` : ""}
+        ${likeBtn(c)}
         <button class="round hc-more" data-info="${c.id}" title="${t("ⓘ More Info")}">⌄</button>
       </div>
       <div class="hc-title">${esc(c.title)}</div>
       <div class="meta">${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? `<span class="hc-date">${esc(soonText(c))}</span>` : `<span class="match">${t("New")}</span>`}
-        ${c.age_rating ? `<span class="age">${esc(c.age_rating)}</span>` : ""}${c.duration ? `<span>${esc(c.duration)}</span>` : ""}<span class="hd">HD</span></div>
-      ${resumable(c) ? `<div class="hc-prog"><div class="card-progress"><i style="width:${pct(c)}%"></i></div><span>${esc(leftText(c))}</span></div>` : ""}
+        ${c.age_rating ? `<span class="age">${esc(c.age_rating)}</span>` : ""}${lenText(c) ? `<span>${esc(lenText(c))}</span>` : ""}<span class="hd">HD</span></div>
+      ${resumable(c) ? `<div class="hc-prog"><div class="card-progress"><i style="width:${pct(c)}%"></i></div><span>${esc(leftLabel(c))}</span></div>` : ""}
       <div class="hc-tags">${esc(kindName(c.kind))} • ${esc(catName(c.category))}</div>
     </div>`;
   hc.classList.remove("hidden", "in"); void hc.offsetWidth; hc.classList.add("in");
@@ -381,10 +580,7 @@ async function mountPreviewMedia(c, trailer) {
   try { src = await sourceOf(c, trailer); } catch { return; }
   if (!src || !media.isConnected) return;
   if (src.yt) {
-    const q = new URLSearchParams({ autoplay: "1", mute: "1", controls: "0", modestbranding: "1", rel: "0", playsinline: "1", loop: "1", playlist: src.yt, disablekb: "1", iv_load_policy: "3", enablejsapi: "1" });
-    if (!trailer) q.set("start", "20");
-    if (location.protocol.startsWith("http")) q.set("origin", location.origin);
-    media.insertAdjacentHTML("beforeend", `<iframe class="hc-vid" src="https://www.youtube.com/embed/${src.yt}?${q}" title="" tabindex="-1" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>`);
+    media.insertAdjacentHTML("beforeend", `<iframe class="hc-vid auto-vid" src="${ytPreviewSrc(src.yt, trailer ? 0 : 20)}" title="" tabindex="-1" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>`);
   } else if (src.type === "video") {
     media.insertAdjacentHTML("beforeend", `<video class="hc-vid" muted autoplay loop playsinline src="${esc(src.src)}"></video>`);
   } else return;
@@ -397,11 +593,13 @@ async function mountPreviewMedia(c, trailer) {
 window.addEventListener("message", (e) => {
   if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)) return;
   let d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch { return; }
-  const v = $("#hover-card .hc-vid");
-  if (!v || v.contentWindow !== e.source) return;
-  if (d.event === "onReady") ["mute", "playVideo"].forEach((func) => v.contentWindow.postMessage(JSON.stringify({ event: "command", func, args: [] }), "*"));
+  const v = $$("iframe.auto-vid").find((x) => x.contentWindow === e.source);
+  if (!v || !d) return;
+  if (d.event === "onReady") { ytCmd(v, "mute"); ytCmd(v, "playVideo"); }
   const playing = (d.event === "onStateChange" && d.info === 1) || (d.event === "infoDelivery" && d.info && d.info.playerState === 1);
-  if (playing) v.classList.add("on");
+  if (!playing) return;
+  v.classList.add("on");
+  if (v.classList.contains("hero-vid")) $("#hero").classList.add("playing");
 });
 function closePreview() {
   clearTimeout(hcTimer); clearTimeout(hcMediaTimer);
@@ -410,7 +608,7 @@ function closePreview() {
   hc.classList.add("hidden"); hc.classList.remove("in"); hc.innerHTML = ""; hcFor = null;
 }
 document.addEventListener("mouseover", (e) => {
-  if (!canHover.matches) return;
+  if (!canHover.matches || state.guest) return;
   const card = e.target.closest(".row-track .card, .tp-grid .card");
   if (card && card !== hcFor) {
     clearTimeout(hcTimer);
@@ -501,7 +699,7 @@ $("#logout-btn").addEventListener("click", () => sb.auth.signOut());
 async function loadContent() {
   const { data, error } = await sb.from("content").select("*").order("created_at", { ascending: false });
   if (error) { toast(t("Couldn't load content"), true); console.error(error); return; }
-  state.content = data;
+  setContent(data);
 }
 function subscribeRealtime() {
   if (state.channel) return;
@@ -521,7 +719,7 @@ function filtered() {
   else if (state.tab !== "home") list = list.filter((c) => c.kind === state.tab);
   if (state.query) {
     const q = state.query.toLowerCase();
-    list = list.filter((c) => [c.title, c.description, c.category].some((v) => (v || "").toLowerCase().includes(q)));
+    list = list.filter((c) => [c.title, c.description, c.category, ...epsOf(c).map((e) => e.title)].some((v) => (v || "").toLowerCase().includes(q)));
   }
   return list;
 }
@@ -570,7 +768,11 @@ function renderBrowse() {
   if (state.tab === "home") {
     const top = [...avail].sort((a, b) => b.views - a.views).slice(0, 10);
     if (top.length >= 3) addRow(rows, t("Top 10 on MANFLIX Today"), top, true);
+    const loved = avail.filter((c) => c.likes > 0).sort((a, b) => b.likes - a.likes).slice(0, 20);
+    if (loved.length >= 2) addRow(rows, t("👍 Most Loved on MANFLIX"), loved);
     addRow(rows, t("New on MANFLIX"), avail.slice(0, 20));
+    const shows = avail.filter((c) => c.kind === "series");
+    if (shows.length) addRow(rows, t("Series"), shows);
     const movies = avail.filter((c) => c.kind === "movie"), vids = avail.filter((c) => c.kind === "video");
     if (movies.length) addRow(rows, t("Movies"), movies);
     if (vids.length) addRow(rows, t("Videos"), vids);
@@ -587,15 +789,20 @@ function renderBrowse() {
 
 function renderHero(c) {
   const h = $("#hero");
+  state.hero = c || null;
   if (!c) {
+    stopHero(); h.dataset.id = "";
     h.className = "hero empty";
     h.style.backgroundImage = "";
     h.innerHTML = `<div class="hero-content"><div class="hero-badge"><b>M</b> MAN STUDIO</div><h1>${t("Welcome to MANFLIX")}</h1><p>${t("The home of every Man Studio movie, video and live stream.")}</p></div>`;
     return;
   }
-  h.className = "hero";
+  // keep a banner video that is already playing for this title
+  if (h.dataset.id !== c.id) stopHero();
+  h.dataset.id = c.id;
+  h.classList.add("hero"); h.classList.remove("empty");
   h.style.backgroundImage = posterOf(c) ? `url("${encodeURI(posterOf(c))}")` : "radial-gradient(ellipse at 70% 30%, rgba(229,9,20,.45), transparent 60%), #000";
-  h.innerHTML = `<div class="hero-content">
+  const content = `<div class="hero-content">
     <div class="hero-badge"><b>M</b> ${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : esc(kindName(c.kind)).toUpperCase()}</div>
     <h1>${esc(c.title)}</h1>${soon(c) ? `<div class="soon-date">${esc(soonText(c))}</div>${countdownHTML(c)}` : ""}
     <p>${esc(c.description)}</p>
@@ -604,11 +811,13 @@ function renderHero(c) {
       ${trailerBtn(c)}
       <button class="btn btn-gray" data-info="${c.id}">${t("ⓘ More Info")}</button>
     </div></div>`;
+  const old = $(".hero-content", h);
+  if (old && $(".hero-media", h)) old.outerHTML = content; else { h.innerHTML = content; startHero(c); }
 }
 
 function cardInner(c) {
   return `${thumbHTML(c)}<span class="card-logo">M</span>${liveNow(c) ? '<span class="badge-live">LIVE</span>' : ""}${soon(c) ? '<span class="badge-soon">COMING SOON</span>' : ""}
-         <div class="card-info"><b>${esc(c.title)}</b>${soon(c) ? `<small>${esc(soonText(c))}</small>` : resumable(c) ? `<small>${esc(leftText(c))}</small>` : `<small>${esc(kindName(c.kind))}</small> ${c.duration ? "· " + esc(c.duration) : ""}`}</div>${progressBar(c)}`;
+         <div class="card-info"><b>${esc(c.title)}</b>${soon(c) ? `<small>${esc(soonText(c))}</small>` : resumable(c) ? `<small>${esc(leftLabel(c))}</small>` : `<small>${esc(kindName(c.kind))}</small> ${lenText(c) ? "· " + esc(lenText(c)) : ""}`}</div>${progressBar(c)}`;
 }
 function addRow(parent, title, items, top10 = false, trailers = false, resume = false) {
   if (!items.length) return;
@@ -646,17 +855,19 @@ function routeId() { const m = decodeURIComponent(location.hash).match(/^#\/titl
 const titleOpen = () => !$("#title-page").classList.contains("hidden");
 
 function goTitle(id) {
-  const c = state.content.find((x) => x.id === id);
+  let c = byId(id);
+  if (c && c.kind === "episode") c = seriesOf(c);
   if (!c) return;
   if (!titleOpen()) goTitle.scroll = scrollY;
   goTitle.inApp = true;
   if (location.hash === titleHash(c)) renderTitlePage(c, true); else location.hash = titleHash(c);
 }
 function route() {
-  if (!state.user) return;
-  const rid = routeId();
-  const hits = rid ? state.content.filter((x) => x.id.endsWith(rid)) : [];
-  const c = hits.find((x) => titleHash(x) === decodeURIComponent(location.hash)) || hits[0];
+  if (!state.user) {
+    if (!state.guest) { if (routeId()) enterGuest(); return; }
+    if (!findRoute()) { exitGuest(); show("landing"); authView("hero"); return; }
+  } else if (!state.vp) return;
+  const c = findRoute();
   if (c) { if ($("#browse").classList.contains("hidden")) show("browse"); renderTitlePage(c, true); }
   else if (titleOpen()) closeTitlePage();
 }
@@ -664,7 +875,7 @@ window.addEventListener("hashchange", route);
 function leaveTitlePage() {
   if (goTitle.inApp && history.length > 1) { goTitle.inApp = false; history.back(); return; }
   history.pushState("", "", location.pathname + location.search);
-  closeTitlePage();
+  route();
 }
 function closeTitlePage() {
   const page = $("#title-page");
@@ -673,6 +884,7 @@ function closeTitlePage() {
   $("#browse").classList.remove("on-title");
   document.title = "MANFLIX";
   window.scrollTo(0, goTitle.scroll || 0); goTitle.scroll = 0;
+  if (state.vp && state.hero) startHero(state.hero);
 }
 function related(c) {
   const score = (x) => (x.category === c.category ? 2 : 0) + (x.kind === c.kind ? 1 : 0);
@@ -691,34 +903,39 @@ function renderTitlePage(c, fresh = false) {
   const bg = poster ? `background-image:url('${encodeURI(poster)}')` : "";
   const facts = [
     [t("Type"), kindName(c.kind)], [t("Category"), catName(c.category)],
-    c.year && [t("Year"), c.year], c.age_rating && [t("Age rating"), c.age_rating], c.duration && [t("Duration"), c.duration],
+    c.year && [t("Year"), c.year], c.age_rating && [t("Age rating"), c.age_rating],
+    c.kind === "series" ? [t("Seasons"), new Set(epsOf(c).map((e) => e.season)).size] : c.duration && [t("Duration"), c.duration],
+    c.kind === "series" && [t("Episodes"), epsOf(c).length],
     soon(c) && [t("Release"), releaseAt(c) ? relText(c) : t("Coming soon")],
     hasTrailer(c) && [t("Trailer"), trailerName(c)],
     [t("Produced by"), "Man Studio"], !soon(c) && [t("Views"), (c.views || 0).toLocaleString(loc())],
+    !soon(c) && [t("Likes"), (c.likes || 0).toLocaleString(loc())],
   ].filter(Boolean);
   page.innerHTML = `
     <section class="tp-hero">
       <div class="tp-bg" style="${bg}"></div>
       <div class="tp-in">
-        <button class="tp-back" data-tp-back>${t("← Back to browsing")}</button>
+        <button class="tp-back" data-tp-back>${state.guest ? t("← MANFLIX home") : t("← Back to browsing")}</button>
         <div class="tp-kind"><span class="tp-m">M</span>${esc(kindName(c.kind).toUpperCase())}</div>
         <h1>${esc(c.title)}</h1>
         <div class="meta">${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : '<span class="match">' + t("New") + "</span>"}
           ${c.year ? `<span>${esc(c.year)}</span>` : ""}${c.age_rating ? `<span class="age">${esc(c.age_rating)}</span>` : ""}
-          ${c.duration ? `<span>${esc(c.duration)}</span>` : ""}<span class="hd">HD</span></div>
+          ${lenText(c) ? `<span>${esc(lenText(c))}</span>` : ""}<span class="hd">HD</span></div>
         ${soon(c) ? `<div class="soon-date">⏳ ${esc(soonText(c))}</div>${countdownHTML(c)}` : ""}
-        ${resumable(c) ? `<div class="tp-prog"><div class="card-progress"><i style="width:${pct(c)}%"></i></div><span>${esc(leftText(c))}</span></div>` : ""}
+        ${resumable(c) ? `<div class="tp-prog"><div class="card-progress"><i style="width:${pct(c)}%"></i></div><span>${esc(leftLabel(c))}</span></div>` : ""}
         <p class="tp-desc">${esc(c.description) || t("No description.")}</p>
         <div class="hero-actions">
           ${primaryBtn(c)}
           ${resumable(c) ? `<button class="btn btn-gray" data-restart="${c.id}">${t("↺ Start over")}</button>` : ""}
           ${trailerBtn(c)}
-          ${soon(c) ? "" : `<button class="round" data-mylist="${c.id}" title="${inList ? t("Remove from My List") : t("Add to My List")}">${inList ? "✓" : "＋"}</button>`}
+          ${soon(c) || state.guest ? "" : `<button class="round" data-mylist="${c.id}" title="${inList ? t("Remove from My List") : t("Add to My List")}">${inList ? "✓" : "＋"}</button>`}
+          ${likeBtn(c)}
           <button class="round" data-share="${c.id}" title="${t("Share")}" aria-label="${t("Share")}">🔗</button>
         </div>
       </div>
       ${poster ? `<div class="tp-poster" style="${bg}"></div>` : ""}
     </section>
+    ${c.kind === "series" ? episodesHTML(c) : ""}
     ${hasTrailer(c) ? `<section class="tp-section"><h3>🎞 ${esc(trailerName(c))}</h3>
       <div class="tp-trailer" id="tp-trailer"><button class="tp-cover" data-inline="${c.id}" style="${bg}" aria-label="${t("Play")} ${esc(trailerName(c))}"><span>▶</span><b>${t("Play")} ${esc(trailerName(c))}</b></button></div>
       <a class="tp-ext hidden" id="tp-ext" target="_blank" rel="noopener">${t("▶ Not loading? Open on YouTube")}</a></section>` : ""}
@@ -732,7 +949,7 @@ function stopInline(root) {
   if (st && st._hls) { st._hls.destroy(); st._hls = null; }
 }
 async function playInline(id) {
-  const c = state.content.find((x) => x.id === id), stage = $("#tp-trailer");
+  const c = byId(id), stage = $("#tp-trailer");
   if (!c || !stage) return;
   stage.innerHTML = `<p class="player-msg">${t("Loading...")}</p>`;
   let src = null;
@@ -744,7 +961,7 @@ async function playInline(id) {
   await mountSource(stage, src, `${c.title} – ${trailerName(c)}`);
 }
 async function shareTitle(id) {
-  const c = state.content.find((x) => x.id === id);
+  const c = byId(id);
   if (!c) return;
   const url = titleLink(c);
   if (navigator.share && matchMedia("(pointer: coarse)").matches) { try { await navigator.share({ title: `${c.title} – MANFLIX`, url }); return; } catch (e) { if (e.name === "AbortError") return; } }
@@ -811,20 +1028,31 @@ function parseSource(url) {
 }
 
 async function play(id, trailer = false, fromStart = false) {
-  closePreview();
-  const c = state.content.find((x) => x.id === id);
-  if (!c) return;
+  closePreview(); cancelNext();
+  let c = byId(id);
+  if (!c || (state.guest && !trailer)) return;
+  if (!trailer && !soon(c) && c.kind === "series") {
+    c = currentEp(c);
+    if (!c) return toast(t("The first episodes are on their way."));
+  }
   if (trailer && !hasTrailer(c)) return;
   if (!trailer && soon(c)) return toast(t("⏳ {when} – not available to watch yet", { when: soonText(c) }));
+  const my = (play.n = (play.n || 0) + 1);
+  tracker.stop(); stopHero();
   const stage = $("#player-stage");
   stage.innerHTML = `<p class="player-msg">${t("Loading...")}</p>`;
-  $("#player-title").textContent = trailer ? `${c.title} – ${trailerName(c)}` : c.title;
+  $("#player-ext").classList.add("hidden");
+  const show_ = c.kind === "episode" ? seriesOf(c) : null, next = c.kind === "episode" ? nextAfter(c) : null;
+  $("#player-title").textContent = trailer ? `${c.title} – ${trailerName(c)}` : show_ ? `${show_.title} · ${epCode(c)} · ${c.title}` : c.title;
+  $("#player-next").classList.toggle("hidden", !next);
+  $("#player-next").dataset.nextPlay = next ? next.id : "";
   $("#player").classList.remove("hidden");
   document.body.style.overflow = "hidden";
   if (!trailer) sb.rpc("add_view", { cid: c.id });
 
   let src = null;
   try { src = await sourceOf(c, trailer); } catch { stage.innerHTML = `<p class="player-msg">${t("Couldn't load the video.")}</p>`; return; }
+  if (my !== play.n) return; // closed or switched while loading
   const track = !trailer && c.kind !== "live" && src && src.type !== "hls";
   const resumeAt = track && !fromStart && resumable(c) ? Math.floor(prog(c).position) : 0;
   if (src && src.yt && track) {
@@ -872,7 +1100,8 @@ async function mountSource(stage, src, title) {
 }
 function closePlayer() {
   const wasOpen = !$("#player").classList.contains("hidden");
-  tracker.stop();
+  play.n = (play.n || 0) + 1;
+  cancelNext(); tracker.stop();
   if (wasOpen) setTimeout(refreshViews, 400);
   $("#player").classList.add("hidden");
   $("#player-ext").classList.add("hidden");
@@ -892,42 +1121,63 @@ $("#player-back").onclick = closePlayer;
 async function renderAdmin() {
   const list = state.content;
   const { count: users } = await sb.from("profiles").select("*", { count: "exact", head: true });
+  const { data: st } = await sb.rpc("admin_stats");
+  state.stats = new Map((st || []).map((r) => [r.content_id, r]));
   const views = list.reduce((s, c) => s + (c.views || 0), 0);
   $("#stats").innerHTML = [
     [t("Registered members"), users ?? "–", "red"], [t("Movies"), list.filter((c) => c.kind === "movie").length],
+    [t("Series"), list.filter((c) => c.kind === "series").length],
     [t("Videos"), list.filter((c) => c.kind === "video").length], [t("Live streams"), list.filter((c) => c.kind === "live").length],
-    [t("Total views"), views.toLocaleString(loc())],
+    [t("Total views"), views.toLocaleString(loc())], [t("Total likes"), list.reduce((n, c) => n + (c.likes || 0), 0).toLocaleString(loc())],
   ].map(([l, v, cls]) => `<div class="stat ${cls || ""}"><b>${v}</b><span>${l}</span></div>`).join("");
 
   $("#cat-list").innerHTML = [...new Set(list.map((c) => c.category).filter(Boolean))].map((c) => `<option value="${esc(c)}">`).join("");
-  $("#admin-list").innerHTML = list.length ? list.map((c) => `
-    <div class="admin-item">
+  const f = $("#content-form"), keep = f.series_id.value;
+  f.series_id.innerHTML = list.filter((c) => c.kind === "series").map((c) => `<option value="${c.id}">${esc(c.title)}</option>`).join("");
+  if (keep && byId(keep)) f.series_id.value = keep;
+  $("#admin-list").innerHTML = list.length ? list.map((c) => adminItem(c) + epsOf(c).map(adminItem).join("")).join("") : `<p class="hint">${t("No content uploaded yet.")}</p>`;
+}
+function statLine(c) {
+  if (c.kind === "live" || soon(c)) return "";
+  const s = state.stats.get(c.id), bits = [];
+  if (s) bits.push(t("👤 {n} watched", { n: s.viewers }), t("✅ {p}% reached the end", { p: Math.round((s.finished / s.viewers) * 100) }), t("📊 {p}% watched on average", { p: Math.round(s.avg_pct) }));
+  if (c.kind !== "episode") bits.push(`👍 ${c.likes || 0}`);
+  return bits.length ? `<p class="stat-line">${bits.join(" · ")}</p>` : "";
+}
+function adminItem(c) {
+  const ep = c.kind === "episode";
+  const video = c.kind === "series" ? "· " + esc(lenText(c)) : c.video_path ? t("· 📁 File") : c.video_url && ytInfo(c.video_url) ? "· ▶ YouTube" : c.video_url ? t("· 🔗 Link") : t("· ⚠ No video");
+  return `
+    <div class="admin-item ${ep ? "is-ep" : ""}">
       <div class="thumb" style="${posterOf(c) ? `background-image:url('${encodeURI(posterOf(c))}')` : ""}">${posterOf(c) ? "" : "🎞"}</div>
-      <div><h4>${esc(c.title)} ${liveNow(c) ? '<span class="badge-live" style="position:static;display:inline-flex">LIVE</span>' : ""}</h4>
-        <p>${esc(kindName(c.kind))} · ${esc(catName(c.category))} · ${t("{n} views", { n: c.views })} ${c.featured ? t("· ⭐ Banner") : ""} ${soon(c) ? `· ⏳ COMING SOON${c.release_date ? " (" + esc(fmtDate(c.release_date)) + ")" : ""}` : ""} ${c.video_path ? t("· 📁 File") : c.video_url && ytInfo(c.video_url) ? "· ▶ YouTube" : c.video_url ? t("· 🔗 Link") : t("· ⚠ No video")} ${hasTrailer(c) ? "· 🎞 " + esc(trailerName(c)) : ""}</p></div>
+      <div><h4>${ep ? esc(epCode(c)) + " · " : ""}${esc(c.title)} ${liveNow(c) ? '<span class="badge-live" style="position:static;display:inline-flex">LIVE</span>' : ""}</h4>
+        <p>${esc(kindName(c.kind))} · ${esc(catName(c.category))} · ${t("{n} views", { n: c.views })} ${c.featured ? t("· ⭐ Banner") : ""} ${soon(c) ? `· ⏳ COMING SOON${c.release_date ? " (" + esc(fmtDate(c.release_date)) + ")" : ""}` : ""} ${video} ${hasTrailer(c) ? "· 🎞 " + esc(trailerName(c)) : ""}</p>${statLine(c)}</div>
       <div class="acts">
         ${c.kind === "live" ? `<button data-act="live" data-id="${c.id}" class="${c.is_live ? "on" : ""}">${c.is_live ? t("⏹ End stream") : t("🔴 Go live")}</button>` : ""}
+        ${c.kind === "series" ? `<button data-act="addep" data-id="${c.id}" class="on">${t("＋ Episode")}</button>` : ""}
         <button data-act="soon" data-id="${c.id}" class="${soon(c) ? "on" : ""}">${soon(c) ? t("🚀 Release now") : "⏳ COMING SOON"}</button>
-        <button data-act="feat" data-id="${c.id}">${c.featured ? t("Unfeature") : t("⭐ Feature")}</button>
+        ${ep ? "" : `<button data-act="feat" data-id="${c.id}">${c.featured ? t("Unfeature") : t("⭐ Feature")}</button>`}
         <button data-act="edit" data-id="${c.id}">${t("✏ Edit")}</button>
         <button data-act="del" data-id="${c.id}" class="del">${t("🗑 Delete")}</button>
-      </div></div>`).join("") : `<p class="hint">${t("No content uploaded yet.")}</p>`;
+      </div></div>`;
 }
 
 $("#admin-list").addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-act]");
   if (!b) return;
-  const c = state.content.find((x) => x.id === b.dataset.id);
+  const c = byId(b.dataset.id);
   if (!c) return;
   if (b.dataset.act === "edit") return fillForm(c);
+  if (b.dataset.act === "addep") return newEpisode(c);
   if (b.dataset.act === "del") {
-    if (!(await ask(t('Permanently delete "{title}"?', { title: c.title })))) return;
+    const gone = [c, ...epsOf(c)];
+    if (!(await ask(gone.length > 1 ? t('Permanently delete "{title}" and all its episodes ({n})?', { title: c.title, n: gone.length - 1 }) : t('Permanently delete "{title}"?', { title: c.title })))) return;
     const { error } = await sb.from("content").delete().eq("id", c.id);
     if (error) return toast(t("Delete failed"), true);
-    const files = [c.video_path, c.trailer_path].filter(Boolean);
+    const files = gone.flatMap((x) => [x.video_path, x.trailer_path]).filter(Boolean);
     if (files.length) sb.storage.from("videos").remove(files);
-    const poster = posterPath(c.thumbnail_url);
-    if (poster) sb.storage.from("posters").remove([poster]);
+    const posters = gone.map((x) => posterPath(x.thumbnail_url)).filter(Boolean);
+    if (posters.length) sb.storage.from("posters").remove(posters);
     toast(t("Deleted"));
   } else {
     const act = b.dataset.act;
@@ -945,6 +1195,35 @@ function posterPath(url) {
   return url && url.includes(marker) ? decodeURIComponent(url.split(marker)[1]) : null;
 }
 
+// show only the fields that fit the chosen type
+function syncKind() {
+  const f = $("#content-form"), k = f.kind.value, edit = !!f.id.value;
+  const vis = (sel, on) => $$(sel, f).forEach((el) => el.classList.toggle("hidden", !on));
+  vis(".ep-only", k === "episode"); vis(".not-ep", k !== "episode");
+  vis(".series-only", k === "series"); vis(".not-series", k !== "series"); vis(".live-only", k === "live");
+  // a series (or an episode) can't turn into another type, so its episodes and files never get lost
+  const fixed = edit && (fillForm.kind === "series" || fillForm.kind === "episode");
+  [...f.kind.options].forEach((o) => (o.disabled = fixed ? o.value !== fillForm.kind : edit && (o.value === "series" || o.value === "episode")));
+}
+function suggestEpisode() {
+  const f = $("#content-form");
+  if (f.id.value || f.kind.value !== "episode") return;
+  const nums = state.eps.filter((e) => e.series_id === f.series_id.value && e.season === +f.season.value).map((e) => e.episode);
+  f.episode.value = nums.length ? Math.max(...nums) + 1 : 1;
+}
+function newEpisode(series) {
+  const f = $("#content-form"), eps = epsOf(series);
+  resetForm();
+  f.kind.value = "episode"; f.series_id.value = series.id;
+  f.season.value = eps.length ? eps[eps.length - 1].season : 1;
+  syncKind(); suggestEpisode();
+  f.scrollIntoView({ behavior: "smooth" });
+  f.title.focus({ preventScroll: true });
+}
+$("#content-form").kind.addEventListener("change", () => { syncKind(); suggestEpisode(); });
+$("#content-form").series_id.addEventListener("change", suggestEpisode);
+$("#content-form").season.addEventListener("input", suggestEpisode);
+
 function fillForm(c) {
   const f = $("#content-form");
   f.reset();
@@ -956,7 +1235,9 @@ function fillForm(c) {
   f.featured.checked = c.featured; f.is_live.checked = c.is_live; f.coming_soon.checked = c.coming_soon;
   $("#release-wrap").classList.toggle("hidden", !c.coming_soon);
   $("#form-title").textContent = t("Edit: {title}", { title: c.title });
-  fillForm.title = c.title;
+  fillForm.title = c.title; fillForm.kind = c.kind;
+  if (c.kind === "episode") { f.series_id.value = c.series_id; f.season.value = c.season; f.episode.value = c.episode; }
+  syncKind();
   $("#cancel-edit").classList.remove("hidden");
   $("button[type=submit]", f).textContent = t("Save changes");
   syncFileNames();
@@ -968,6 +1249,7 @@ function resetForm() {
   fillForm.trailerPath = null; fillForm.removeTrailer = false; renderTrailerCurrent();
   $("#form-title").textContent = t("Upload new content");
   $("#cancel-edit").classList.add("hidden");
+  syncKind();
   $("button[type=submit]", f).textContent = t("Publish");
   syncFileNames();
   $(".form-error", f).textContent = "";
@@ -1010,7 +1292,7 @@ async function onVideoUrl() {
   if (my !== ytReq) return;
   if (!f.title.value.trim() && meta?.title) f.title.value = meta.title.slice(0, 120);
   if (!f.thumbnail_url.value.trim() && !f.thumb_file.files.length) f.thumbnail_url.value = thumb;
-  if (yt.live) { f.kind.value = "live"; f.is_live.checked = true; }
+  if (yt.live && !f.id.value && f.kind.value !== "episode") { f.kind.value = "live"; f.is_live.checked = true; syncKind(); }
   box.innerHTML = `<img src="${esc(thumb)}" alt=""><div><span class="yt-tag">YouTube</span>
     <b>${esc(meta?.title || t("YouTube video"))}</b>
     <small>${meta ? t("Channel: {name} · ", { name: esc(meta.author_name) }) : ""}${meta ? t("Title and poster filled in automatically") : t("Couldn't read the details – the video may be private or block embedding")}</small></div>`;
@@ -1052,7 +1334,14 @@ $("#content-form").addEventListener("submit", async (e) => {
   if (f.coming_soon.checked && rt && !/^([01]\d|2[0-3]):[0-5]\d$/.test(rt)) return (err.textContent = t("Release time must look like 20:00"));
   if (f.coming_soon.checked && rd && !(/^\d{4}-\d{2}-\d{2}$/.test(rd) && !isNaN(new Date(rd + "T00:00:00")))) return (err.textContent = t("Release date must look like 2027-03-01"));
 
-  const editing = f.id.value ? state.content.find((c) => c.id === f.id.value) : null;
+  const editing = f.id.value ? byId(f.id.value) : null;
+  const isEp = f.kind.value === "episode", isSeries = f.kind.value === "series";
+  const parent = isEp ? byId(f.series_id.value) : null, sn = +f.season.value, en = +f.episode.value;
+  if (isEp) {
+    if (!parent) return (err.textContent = t("Create a series first, then add episodes to it"));
+    if (!Number.isInteger(sn) || sn < 1 || sn > 99 || !Number.isInteger(en) || en < 1 || en > 999) return (err.textContent = t("Season and episode must be whole numbers, starting from 1"));
+    if (state.eps.some((x) => x.series_id === parent.id && x.season === sn && x.episode === en && x.id !== f.id.value)) return (err.textContent = t("That episode number already exists in this season"));
+  }
   const row = {
     title, description: f.description.value.trim(), kind: f.kind.value, category: f.category.value.trim() || "General",
     year: f.year.value ? +f.year.value : null, duration: f.duration.value.trim() || null, age_rating: f.age_rating.value.trim(),
@@ -1065,6 +1354,10 @@ $("#content-form").addEventListener("submit", async (e) => {
     trailer_url: f.trailer_url.value.trim() || null,
     trailer_path: fillForm.removeTrailer ? null : editing?.trailer_path ?? null,
   };
+  Object.assign(row, isEp
+    ? { series_id: parent.id, season: sn, episode: en, category: parent.category, featured: false, trailer_url: null, trailer_path: null }
+    : { series_id: null, season: null, episode: null });
+  if (isSeries) row.video_url = row.video_path = null;
   if (row.video_url && !videoFile) row.video_path = null;
   if (row.trailer_url && !trailerFile) row.trailer_path = null;
 
@@ -1076,13 +1369,13 @@ $("#content-form").addEventListener("submit", async (e) => {
       if (error) throw error;
       row.thumbnail_url = sb.storage.from("posters").getPublicUrl(p).data.publicUrl;
     }
-    if (videoFile) {
+    if (videoFile && !isSeries) {
       const p = `${state.user.id}/${safeName(videoFile.name)}`;
       prog.classList.remove("hidden");
       await uploadWithProgress("videos", p, videoFile, (r) => { bar.style.width = `${Math.round(r * 100)}%`; lbl.textContent = t("Uploading video... {p}%", { p: Math.round(r * 100) }); });
       row.video_path = p; row.video_url = null;
     }
-    if (trailerFile) {
+    if (trailerFile && !isEp) {
       const p = `${state.user.id}/${safeName(trailerFile.name)}`;
       prog.classList.remove("hidden");
       await uploadWithProgress("videos", p, trailerFile, (r) => { bar.style.width = `${Math.round(r * 100)}%`; lbl.textContent = t("Uploading trailer... {p}%", { p: Math.round(r * 100) }); });
@@ -1119,11 +1412,11 @@ const LEGAL_EN = {
     <h3>5. Ending the service</h3><p>Man Studio may block or delete accounts that break the rules, and may change or stop the service at any time.</p>
     <h3>6. Liability</h3><p>The service is provided "as is", with no guarantee of continuous availability.</p>`,
   privacy: `<h2>Privacy Policy – MANFLIX</h2><p class="upd">Last updated: December 2026</p>
-    <h3>What we store</h3><ul><li>The username and email address you entered when signing up.</li><li>Your password – stored encrypted only; we can't see it.</li><li>Your "My List" and an overall view count per title.</li></ul>
-    <h3>Why</h3><p>To manage your membership, let you sign in, and show you the content and your list.</p>
+    <h3>What we store</h3><ul><li>The username and email address you entered when signing up.</li><li>Your password – stored encrypted only; we can't see it.</li><li>The viewer profiles you create: their name and icon.</li><li>For each profile: My List, likes, and how far you got in each video.</li><li>An overall view count per title.</li></ul>
+    <h3>Why</h3><p>To manage your membership, let you sign in, show you the content and your list, and let you continue where you stopped. Man Studio also sees totals per title, such as how many people liked it or watched to the end, without names.</p>
     <h3>Sharing</h3><p>We don't sell or share your information with third parties. Data is stored with our infrastructure provider, Supabase.</p>
     <h3>Deleting your data</h3><p>You can ask Man Studio to delete your account and all related data at any time.</p>
-    <h3>Cookies</h3><p>The site only stores your sign-in data in your browser so you don't have to sign in every time.</p>`,
+    <h3>Cookies</h3><p>The site stores your sign-in data in your browser so you don't have to sign in every time, along with your language, chosen profile and intro sound setting.</p><p>Videos and trailers from YouTube, Vimeo or Twitch load from those sites, which have their own privacy policies.</p>`,
 };
 
 const LEGAL_HE = {
@@ -1135,11 +1428,11 @@ const LEGAL_HE = {
     <h3>5. הפסקת שירות</h3><p>Man Studio רשאית לחסום או למחוק מנוי שמפר את הכללים, ולשנות או להפסיק את השירות בכל עת.</p>
     <h3>6. אחריות</h3><p>השירות ניתן כפי שהוא (AS IS), ללא התחייבות לזמינות רציפה.</p>`,
   privacy: `<h2>מדיניות פרטיות – MANFLIX</h2><p class="upd">עודכן לאחרונה: דצמבר 2026</p>
-    <h3>איזה מידע אנחנו שומרים</h3><ul><li>שם משתמש וכתובת אימייל שהזנת בהרשמה.</li><li>סיסמה – נשמרת מוצפנת בלבד ואיננו יכולים לראות אותה.</li><li>"הרשימה שלי" ומונה צפיות כללי לכל כותר.</li></ul>
-    <h3>למה</h3><p>כדי לנהל את המנוי, לאפשר כניסה, ולהציג לך את התוכן והרשימה שלך.</p>
+    <h3>איזה מידע אנחנו שומרים</h3><ul><li>שם משתמש וכתובת אימייל שהזנת בהרשמה.</li><li>סיסמה – נשמרת מוצפנת בלבד ואיננו יכולים לראות אותה.</li><li>פרופילי הצפייה שיצרת: השם והדמות שלהם.</li><li>לכל פרופיל: "הרשימה שלי", לייקים, ועד איפה הגעת בכל סרטון.</li><li>מונה צפיות כללי לכל כותר.</li></ul>
+    <h3>למה</h3><p>כדי לנהל את המנוי, לאפשר כניסה, להציג לך את התוכן והרשימה שלך, ולאפשר לך להמשיך מאיפה שעצרת. Man Studio רואה גם סיכומים לכל כותר, למשל כמה אנשים אהבו אותו או צפו עד הסוף, בלי שמות.</p>
     <h3>שיתוף מידע</h3><p>איננו מוכרים או משתפים את המידע שלך עם צד שלישי. המידע מאוחסן אצל ספק התשתית Supabase.</p>
     <h3>מחיקת מידע</h3><p>ניתן לבקש מ-Man Studio למחוק את המנוי וכל המידע הקשור אליו בכל עת.</p>
-    <h3>עוגיות</h3><p>האתר שומר בדפדפן רק את נתוני ההתחברות שלך כדי שלא תצטרך/י להתחבר כל פעם.</p>`,
+    <h3>עוגיות</h3><p>האתר שומר בדפדפן את נתוני ההתחברות שלך כדי שלא תצטרך/י להתחבר כל פעם, וגם את השפה, הפרופיל שבחרת והגדרת צליל הפתיחה.</p><p>סרטונים וטריילרים מ-YouTube, מ-Vimeo או מ-Twitch נטענים מהאתרים האלה, שיש להם מדיניות פרטיות משלהם.</p>`,
 };
 function openLegal(which) {
   openLegal.which = which;
@@ -1184,13 +1477,14 @@ document.addEventListener("manflix:lang", () => {
   $$(".eye").forEach((b) => (b.title = b.ariaLabel = b.classList.contains("on") ? t("Hide password") : t("Show password")));
   if (state.user && !$("#browse").classList.contains("hidden")) renderBrowse();
   if (state.user && !$("#admin").classList.contains("hidden")) renderAdmin();
-  if (state.user && titleOpen()) route();
+  if ((state.user || state.guest) && titleOpen()) route();
   if (state.user && !$("#who").classList.contains("hidden")) showWho(showWho.manage);
   if (state.vp) renderProfileMenu();
   if (!$("#legal").classList.contains("hidden") && openLegal.which) openLegal(openLegal.which);
   if (f.video_url.value && !$("#yt-preview").classList.contains("hidden")) onVideoUrl();
 });
 syncFileNames();
+syncKind();
 
 /* ---------------- global events ---------------- */
 document.addEventListener("click", (e) => {
@@ -1206,7 +1500,20 @@ document.addEventListener("click", (e) => {
     return;
   }
   const go = e.target.closest("[data-go]");
-  if (go) { e.preventDefault(); authView(go.dataset.go); return; }
+  if (go) {
+    e.preventDefault();
+    // from a shared page: the address stays, so signing in lands back on the same title
+    if (state.guest) { exitGuest(); show("landing"); }
+    authView(go.dataset.go);
+    return;
+  }
+  const lk = e.target.closest("[data-like]");
+  if (lk) { toggleLike(lk.dataset.like); return; }
+  const np = e.target.closest("[data-next-play]");
+  if (np) { play(np.dataset.nextPlay); return; }
+  if (e.target.closest("[data-next-cancel]")) { cancelNext(); return; }
+  const se = e.target.closest("[data-season]");
+  if (se) { state.season[se.dataset.series] = +se.dataset.season; $("#tp-eps").outerHTML = episodesHTML(byId(se.dataset.series)); return; }
   const open = e.target.closest("[data-open]");
   if (open) { e.preventDefault(); openLegal(open.dataset.open); return; }
   const tr = e.target.closest("[data-trailer]");
@@ -1226,6 +1533,7 @@ document.addEventListener("click", (e) => {
   if (sh) { shareTitle(sh.dataset.share); return; }
   if (e.target.closest("[data-close]") || e.target.classList.contains("modal")) { e.target.closest(".modal").classList.add("hidden"); return; }
   const tab = e.target.closest("[data-tab]");
+  if (tab && state.guest) { history.pushState("", "", location.pathname + location.search); route(); return; }
   if (tab) {
     if (titleOpen()) { history.pushState("", "", location.pathname + location.search); goTitle.scroll = 0; closeTitlePage(); }
     state.tab = tab.dataset.tab; renderBrowse(); window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1252,9 +1560,14 @@ async function onSession(session) {
   if (!session) {
     state.user = state.profile = state.vp = null; state.vps = [];
     if (state.channel) { sb.removeChannel(state.channel); state.channel = null; }
+    stopHero(); closePlayer();
+    if (titleOpen()) closeTitlePage();
+    setContent([]);
+    if (routeId() && (await enterGuest())) return;
     show("landing"); authView("hero");
     return;
   }
+  exitGuest();
   state.user = session.user;
   await loadProfile();
   await Promise.all([loadContent(), loadViewerProfiles()]);
