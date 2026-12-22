@@ -39,6 +39,8 @@ function authView(which) {
   $("#confirm-card").classList.toggle("hidden", which !== "confirm");
   $$(".form-error").forEach((e) => (e.textContent = ""));
 }
+// safe inside url('...'); addresses that are already encoded (%23) must not be encoded twice (%2523)
+const cssUrl = (u) => encodeURI(u).replace(/%25(?=[0-9a-f]{2})/gi, "%").replace(/'/g, "%27");
 function posterOf(c) {
   if (c.thumbnail_url) return c.thumbnail_url;
   const yt = c.video_url && ytInfo(c.video_url);
@@ -115,7 +117,7 @@ function episodesHTML(c) {
       const act = soon(e) ? "disabled" : state.guest ? 'data-go="signup"' : playable(e) ? `data-play="${e.id}"` : "disabled";
       return `<button type="button" class="ep ${cur && cur.id === e.id && !state.guest ? "current" : ""}" ${act}>
         <span class="ep-n">${e.episode}</span>
-        <span class="ep-thumb" style="${poster ? `background-image:url('${encodeURI(poster)}')` : ""}"><i>${soon(e) ? "⏳" : state.guest ? "🔒" : "▶"}</i>${progressBar(e)}</span>
+        <span class="ep-thumb" style="${poster ? `background-image:url('${cssUrl(poster)}')` : ""}"><i>${soon(e) ? "⏳" : state.guest ? "🔒" : "▶"}</i>${progressBar(e)}</span>
         <span class="ep-body"><b>${esc(e.title)}</b><small>${esc([soon(e) ? soonText(e) : resumable(e) ? leftText(e) : done ? t("✓ Watched") : "", e.duration && `\u2068${e.duration}\u2069`].filter(Boolean).join(" · "))}</small>
           <span class="ep-desc">${esc(e.description)}</span></span></button>`;
     }).join("")}</div></section>`;
@@ -130,7 +132,7 @@ function offerNext(e) {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   let left = 5;
   const box = $("#next-ep"), poster = posterOf(n) || posterOf(seriesOf(n) || n);
-  box.innerHTML = `<div class="ne-img" style="${poster ? `background-image:url('${encodeURI(poster)}')` : ""}"></div>
+  box.innerHTML = `<div class="ne-img" style="${poster ? `background-image:url('${cssUrl(poster)}')` : ""}"></div>
     <div class="ne-body"><small id="ne-count">${t("Next episode in {n}", { n: left })}</small><b>${esc(epCode(n))} · ${esc(n.title)}</b>
     <div class="ne-acts"><button type="button" class="btn btn-white btn-sm" data-next-play="${n.id}">▶ ${t("Play now")}</button><button type="button" class="btn btn-gray btn-sm" data-next-cancel>${t("Cancel")}</button></div></div>`;
   box.classList.remove("hidden");
@@ -553,7 +555,7 @@ function openPreview(card) {
   const top = Math.max(70, r.top + r.height / 2 - mh / 2 - 10);
   const inList = state.myList.has(c.id), poster = posterOf(c);
   hc.style.cssText = `left:${left}px;top:${top}px;width:${w}px;--ox:${((r.left + r.width / 2 - left) / w) * 100}%`;
-  hc.innerHTML = `<div class="hc-media" data-info="${c.id}" style="${poster ? `background-image:url('${encodeURI(poster)}')` : ""}">${poster ? "" : `<div class="ph">${esc(c.title)}</div>`}<span class="card-logo">M</span>${soon(c) ? '<span class="badge-soon static hc-soon">COMING SOON</span>' : ""}</div>
+  hc.innerHTML = `<div class="hc-media" data-info="${c.id}" style="${poster ? `background-image:url('${cssUrl(poster)}')` : ""}">${poster ? "" : `<div class="ph">${esc(c.title)}</div>`}<span class="card-logo">M</span>${soon(c) ? '<span class="badge-soon static hc-soon">COMING SOON</span>' : ""}</div>
     <div class="hc-body">
       <div class="hc-actions">
         ${soon(c) ? `<button class="round white" data-mylist="${c.id}" data-soon="1" title="${t("🔔 Remind Me")}">${inList ? "✓" : "🔔"}</button>`
@@ -801,7 +803,7 @@ function renderHero(c) {
   if (h.dataset.id !== c.id) stopHero();
   h.dataset.id = c.id;
   h.classList.add("hero"); h.classList.remove("empty");
-  h.style.backgroundImage = posterOf(c) ? `url("${encodeURI(posterOf(c))}")` : "radial-gradient(ellipse at 70% 30%, rgba(229,9,20,.45), transparent 60%), #000";
+  h.style.backgroundImage = posterOf(c) ? `url("${cssUrl(posterOf(c))}")` : "radial-gradient(ellipse at 70% 30%, rgba(229,9,20,.45), transparent 60%), #000";
   const content = `<div class="hero-content">
     <div class="hero-badge"><b>M</b> ${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : esc(kindName(c.kind)).toUpperCase()}</div>
     <h1>${esc(c.title)}</h1>${soon(c) ? `<div class="soon-date">${esc(soonText(c))}</div>${countdownHTML(c)}` : ""}
@@ -900,7 +902,7 @@ function renderTitlePage(c, fresh = false) {
   page.classList.remove("hidden");
   document.title = `${c.title} – MANFLIX`;
   const inList = state.myList.has(c.id), poster = posterOf(c), more = related(c);
-  const bg = poster ? `background-image:url('${encodeURI(poster)}')` : "";
+  const bg = poster ? `background-image:url('${cssUrl(poster)}')` : "";
   const facts = [
     [t("Type"), kindName(c.kind)], [t("Category"), catName(c.category)],
     c.year && [t("Year"), c.year], c.age_rating && [t("Age rating"), c.age_rating],
@@ -1149,7 +1151,7 @@ function adminItem(c) {
   const video = c.kind === "series" ? "· " + esc(lenText(c)) : c.video_path ? t("· 📁 File") : c.video_url && ytInfo(c.video_url) ? "· ▶ YouTube" : c.video_url ? t("· 🔗 Link") : t("· ⚠ No video");
   return `
     <div class="admin-item ${ep ? "is-ep" : ""}">
-      <div class="thumb" style="${posterOf(c) ? `background-image:url('${encodeURI(posterOf(c))}')` : ""}">${posterOf(c) ? "" : "🎞"}</div>
+      <div class="thumb" style="${posterOf(c) ? `background-image:url('${cssUrl(posterOf(c))}')` : ""}">${posterOf(c) ? "" : "🎞"}</div>
       <div><h4>${ep ? esc(epCode(c)) + " · " : ""}${esc(c.title)} ${liveNow(c) ? '<span class="badge-live" style="position:static;display:inline-flex">LIVE</span>' : ""}</h4>
         <p>${esc(kindName(c.kind))} · ${esc(catName(c.category))} · ${t("{n} views", { n: c.views })} ${c.featured ? t("· ⭐ Banner") : ""} ${soon(c) ? `· ⏳ COMING SOON${c.release_date ? " (" + esc(fmtDate(c.release_date)) + ")" : ""}` : ""} ${video} ${hasTrailer(c) ? "· 🎞 " + esc(trailerName(c)) : ""}</p>${statLine(c)}</div>
       <div class="acts">
