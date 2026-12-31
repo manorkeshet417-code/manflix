@@ -662,3 +662,12 @@ body.guest .search, body.guest #admin-btn, body.guest #profile, body.guest .nav-
 .ny-soon { margin-top: 14px; color: #fff; font-size: 15px; font-weight: 700; }
 .ny .ny-film { margin-top: 18px; }
 .ny-party .ny-film { margin-top: 26px; animation: ny-in .6s 2.4s both; }
+.ny-wish { margin-top: 20px; display: grid; gap: 10px; justify-items: center; max-width: 100%; }
+.ny-wish b { font-size: 14px; }
+.ny-wish > div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.ny-wish select { max-width: 200px; background: #1d1220; color: #fff; border: 1px solid rgba(255,205,110,.45); border-radius: 6px; padding: 10px; font: inherit; font-size: 16px; }
+#ny-sky { position: fixed; inset: 0; z-index: 510; pointer-events: none; overflow: hidden; }
+#ny-sky span { position: absolute; bottom: -60px; white-space: nowrap; max-width: calc(100vw - 16px); overflow: hidden; text-overflow: ellipsis; padding: 9px 16px; border-radius: 99px; background: rgba(20,8,30,.88); border: 1px solid rgba(255,205,110,.6); color: #fff; font-weight: 700; font-size: 16px; animation: ny-fly 7s linear both; }
+#ny-sky .mine { background: #ffc94d; color: #241000; }
+@keyframes ny-fly { 0% { transform: translateY(0); opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(calc(-100vh - 20px)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #ny-sky span { animation: none; bottom: 24px; } }

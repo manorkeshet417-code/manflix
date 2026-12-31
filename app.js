@@ -373,6 +373,50 @@ async function playRecap() {
   await mountSource($("#player-stage"), { type: "video", src: RECAP }, "2026");
 }
 document.addEventListener("click", (e) => { if (e.target.closest("[data-recap]")) { e.stopPropagation(); e.preventDefault(); playRecap(); } }, true);
+// greetings that fly over everyone's screen. Only a greeting number and a country code travel, never text,
+// and both must be on these lists, so nobody can make other people see words of their own.
+const WISHES = ["🎆 Happy New Year", "🎉 Hello 2027", "✨ Good luck in 2027", "🥳 Let's celebrate", "❤️ Love to everyone", "👋 Goodbye 2026"];
+const LANDS = "AR AU AT BE BR BG CA CL CN CO HR CY CZ DK EG EE FI FR GE DE GR HU IS IN ID IE IL IT JP JO KE LV LT LU MY MT MX MA NL NZ NG NO PE PH PL PT RO SA RS SG SK SI ZA KR ES SE CH TH TR UA AE GB US VN".split(" ");
+const ZONES = { "Asia/Jerusalem": "IL", "Asia/Tel_Aviv": "IL", "Europe/London": "GB", "Europe/Paris": "FR", "Europe/Berlin": "DE", "Europe/Madrid": "ES", "Europe/Rome": "IT", "Europe/Amsterdam": "NL", "Europe/Brussels": "BE", "Europe/Vienna": "AT", "Europe/Zurich": "CH", "Europe/Stockholm": "SE", "Europe/Oslo": "NO", "Europe/Copenhagen": "DK", "Europe/Helsinki": "FI", "Europe/Warsaw": "PL", "Europe/Prague": "CZ", "Europe/Budapest": "HU", "Europe/Bucharest": "RO", "Europe/Athens": "GR", "Europe/Lisbon": "PT", "Europe/Dublin": "IE", "Europe/Kyiv": "UA", "Europe/Kiev": "UA", "Europe/Istanbul": "TR", "America/New_York": "US", "America/Chicago": "US", "America/Denver": "US", "America/Phoenix": "US", "America/Los_Angeles": "US", "America/Toronto": "CA", "America/Vancouver": "CA", "America/Mexico_City": "MX", "America/Sao_Paulo": "BR", "Asia/Tokyo": "JP", "Asia/Seoul": "KR", "Asia/Kolkata": "IN", "Asia/Calcutta": "IN", "Asia/Bangkok": "TH", "Asia/Singapore": "SG", "Asia/Dubai": "AE", "Australia/Sydney": "AU", "Australia/Melbourne": "AU", "Pacific/Auckland": "NZ", "Africa/Johannesburg": "ZA" };
+const wish = { g: 0, c: ZONES[Intl.DateTimeFormat().resolvedOptions().timeZone] || "", ch: null, ok: false, last: 0 };
+const landName = (c) => { try { return new Intl.DisplayNames([loc()], { type: "region" }).of(c); } catch { return c; } };
+const wishText = (g, c) => (c ? t("{wish} from {country}!", { wish: t(WISHES[g]), country: landName(c) }) : t(WISHES[g]) + "!");
+function wishBar() {
+  const lands = LANDS.map((c) => [c, landName(c)]).sort((a, b) => a[1].localeCompare(b[1], loc()));
+  return `<div class="ny-wish"><b>${t("💌 Send a greeting to everyone who is here now")}</b><div>
+    <select data-wish="g" aria-label="${esc(t("Greeting"))}">${WISHES.map((w, i) => `<option value="${i}" ${i === wish.g ? "selected" : ""}>${esc(t(w))}</option>`).join("")}</select>
+    <select data-wish="c" aria-label="${esc(t("Country"))}"><option value="">${t("Without a country")}</option>${lands.map(([c, n]) => `<option value="${c}" ${c === wish.c ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
+    <button type="button" class="btn btn-red" data-wish-send>${t("Send 🚀")}</button></div></div>`;
+}
+function flyWish(g, c, mine = false) {
+  if (!Number.isInteger(g) || !WISHES[g] || (c !== "" && !LANDS.includes(c))) return;
+  const here = $(".ny-party") || $$(".ny").some((el) => { const r = el.getBoundingClientRect(); return r.height && r.bottom > 0 && r.top < innerHeight; });
+  if (!here || document.hidden || !$("#player").classList.contains("hidden")) return;
+  let sky = $("#ny-sky");
+  if (!sky) { sky = document.createElement("div"); sky.id = "ny-sky"; sky.dataset.noi18n = ""; sky.setAttribute("aria-hidden", "true"); document.body.append(sky); }
+  if (!mine && sky.children.length >= 12) return;
+  const el = document.createElement("span");
+  el.textContent = wishText(g, c); el.className = mine ? "mine" : ""; el.dir = "auto";
+  sky.append(el);
+  el.style.left = 8 + Math.random() * Math.max(0, innerWidth - el.offsetWidth - 16) + "px";
+  setTimeout(() => el.remove(), 7000);
+}
+function joinWishes() {
+  if (wish.ch || Date.now() >= NY.end) return;
+  wish.ch = sb.channel("ny-2027-greetings", { config: { broadcast: { self: false, ack: true } } })
+    .on("broadcast", { event: "wish" }, ({ payload }) => flyWish(payload?.g, payload?.c))
+    .subscribe((s) => { wish.ok = s === "SUBSCRIBED"; });
+}
+async function sendWish() {
+  if (Date.now() - wish.last < 4000) return toast(t("One moment, your last greeting is still flying"));
+  if (!wish.ok) return toast(t("Couldn't send the greeting. Try again in a moment."), true);
+  wish.last = Date.now();
+  const r = await wish.ch.send({ type: "broadcast", event: "wish", payload: { g: wish.g, c: wish.c } }).catch(() => "error");
+  if (r !== "ok") { wish.last = 0; return toast(t("Couldn't send the greeting. Try again in a moment."), true); }
+  flyWish(wish.g, wish.c, true);
+}
+document.addEventListener("change", (e) => { const k = e.target.dataset?.wish; if (k) { wish[k] = k === "g" ? +e.target.value : e.target.value; $$(`[data-wish="${k}"]`).forEach((s) => (s.value = e.target.value)); e.target.blur(); } });
+document.addEventListener("click", (e) => { if (e.target.closest("[data-wish-send]")) sendWish(); });
 const NY_CITIES = [["Auckland", 13], ["Tokyo", 9], ["New Delhi", 5.5], ["Jerusalem", 2], ["London", 0], ["New York", -5], ["Los Angeles", -8]]; // hours from UTC on January 1
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 function nyZone() { // "Israel Time", "Eastern Time", "שעון ישראל"...
@@ -389,11 +433,11 @@ function nyInner() {
   const year = '<div class="ny-year" aria-label="2027"><span>2</span><span>0</span><span>2</span><span>7</span></div>';
   const world = `<div class="ny-world"><h4>${t("🌍 Midnight around the world")}</h4><div class="ny-cities">${nyCities()}</div></div>`;
   const tap = calm.matches ? "" : `<small class="ny-tap">${t("✨ Tap the sky to launch fireworks")}</small>`;
-  if (Date.now() >= NY.at) return `<div class="ny-label">${t("Happy New Year from Man Studio!")}</div>${year}${recapBar()}${world}${tap}`;
+  if (Date.now() >= NY.at) return `<div class="ny-label">${t("Happy New Year from Man Studio!")}</div>${year}${recapBar()}${wishBar()}${world}${tap}`;
   const u = [t("Days"), t("Hours"), t("Minutes"), t("Seconds")];
   return `<div class="ny-label">${t("The countdown to")}</div>${year}
     <div class="ny-clock">${u.map((x) => `<div><b>00</b><span>${x}</span></div>`).join("<i>:</i>")}</div>
-    ${nyZone() ? `<small class="ny-zone">${esc(t("Until midnight, {zone}", { zone: nyZone() }))}</small>` : ""}${recapBar()}${world}${tap}`;
+    ${nyZone() ? `<small class="ny-zone">${esc(t("Until midnight, {zone}", { zone: nyZone() }))}</small>` : ""}${recapBar()}${wishBar()}${world}${tap}`;
 }
 function nyTick() {
   const now = Date.now(), s = Math.max(0, Math.ceil((NY.at - now) / 1000));
@@ -402,7 +446,8 @@ function nyTick() {
     if (now >= NY.end) { el.classList.add("hidden"); return; }
     if (!el.firstChild) {
       el.innerHTML = '<canvas></canvas><div class="ny-in"></div>';
-      if (!calm.matches) { const show = fireworks($("canvas", el), { every: 2600, small: true }); el.addEventListener("click", (e) => { const r = el.getBoundingClientRect(); show.burst(e.clientX - r.left, e.clientY - r.top); }); }
+      joinWishes();
+      if (!calm.matches) { const show = fireworks($("canvas", el), { every: 2600, small: true }); el.addEventListener("click", (e) => { if (e.target.closest(".ny-wish")) return; const r = el.getBoundingClientRect(); show.burst(e.clientX - r.left, e.clientY - r.top); }); }
     }
     const key = (now >= NY.at) + (window.I18N?.lang || "");
     if (el.dataset.key !== key) { el.dataset.key = key; $(".ny-in", el).innerHTML = nyInner(); }
@@ -416,7 +461,7 @@ function nyTick() {
   });
   if (!NY.before) return;
   // the last ten seconds fill the screen, unless someone is watching a video or typing
-  const busy = !$("#player").classList.contains("hidden") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+  const busy = !$("#player").classList.contains("hidden") || (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") && !document.activeElement.closest(".ny-wish"));
   if (now < NY.at && s <= 10 && !busy && NY.final === null) {
     NY.final = document.createElement("div");
     NY.final.className = "ny-party ny-final";
