@@ -659,3 +659,6 @@ body.guest .search, body.guest #admin-btn, body.guest #profile, body.guest .nav-
 .ny-num { display: block; font-family: "Bebas Neue", sans-serif; font-size: min(72vh, 82vw); line-height: .9; color: #ffd257; text-shadow: 0 0 90px rgba(255,180,50,.6); animation: ny-num 1s ease-out both; }
 @keyframes ny-num { 0% { transform: scale(1.7); opacity: 0; } 22% { transform: none; opacity: 1; } 75% { opacity: 1; } 100% { transform: scale(.82); opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .ny *, .ny-party, .ny-party * { animation: none !important; } .ny-year .swap em:first-child { display: none; } }
+.ny-soon { margin-top: 14px; color: #fff; font-size: 15px; font-weight: 700; }
+.ny .ny-film { margin-top: 18px; }
+.ny-party .ny-film { margin-top: 26px; animation: ny-in .6s 2.4s both; }

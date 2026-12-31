@@ -1,6 +1,6 @@
 // MANFLIX service worker – makes the site installable and keeps the app shell available offline.
 // Network first (so updates show up right away); the cache is only a fallback.
-const CACHE = "manflix-v11";
+const CACHE = "manflix-v12";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "config.js", "i18n.js", "install.html", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
 
@@ -19,7 +19,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   // only this site's own files; Supabase, YouTube, fonts etc. go straight to the network
   if (req.method !== "GET" || url.origin !== location.origin) return;
-  if (url.pathname.includes("/kit/")) return;
+  if (url.pathname.includes("/kit/") || url.pathname.includes("/films/")) return; // films stream straight from the network
   e.respondWith(
     fetch(req, { cache: "no-cache" })
       .then((res) => {

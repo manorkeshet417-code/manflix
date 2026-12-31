@@ -67,6 +67,7 @@ function clipName(c, i = 0) {
 function clipPoster(c, i) { const yt = clips(c)[i]?.url && ytInfo(clips(c)[i].url); return yt ? ytThumb(yt.id) : posterOf(c); }
 function trailerBtn(c) { return hasTrailer(c) ? `<button class="btn btn-trailer" data-trailer="${c.id}">▶ ${trailerName(c)}</button>` : ""; }
 function primaryBtn(c) {
+  if (state.guest && isRecap(c) && !soon(c)) return `<button class="btn btn-white" data-recap>${t("▶ Play")}</button>`;
   if (state.guest) return `<button class="btn btn-red" data-go="signup">${soon(c) ? t("Sign up free") : t("Sign up free to watch")}</button>`;
   if (soon(c)) {
     const inList = state.myList.has(c.id);
@@ -126,7 +127,11 @@ function castOf(c) { return (c.cast_names || "").split(",").map((s) => s.trim())
 /* ---------------- series & episodes ---------------- */
 // state.content holds what the site lists; episodes live in state.eps and are reached through their series
 function byId(id) { return state.content.find((x) => x.id === id) || state.eps.find((x) => x.id === id); }
+// the 2026 recap opens at midnight on the viewer's own clock, like the countdown, and needs no account
+const RECAP = new URL("films/2026-recap.mp4", location.href.split(/[?#]/)[0]).href;
+const isRecap = (c) => /films\/2026-recap\.(mp4|jpg)/.test(`${c.video_url || ""} ${c.thumbnail_url || ""}`);
 function setContent(rows) {
+  rows.filter(isRecap).forEach((c) => { c.local = true; c.video_url = RECAP; c.release_at = new Date(2027, 0, 1).toISOString(); });
   state.eps = rows.filter((r) => r.kind === "episode").sort((a, b) => a.season - b.season || a.episode - b.episode);
   state.content = rows.filter((r) => r.kind !== "episode");
   state.content.forEach((c) => { if (c.kind === "series") c.views = (c.views || 0) + epsOf(c).reduce((n, e) => n + (e.views || 0), 0); });
@@ -306,17 +311,18 @@ function israelTime(dateStr, timeStr = "00:00") {
   return new Date(guess.getTime() - (asIL - guess.getTime()));
 }
 function releaseAt(c) { return c.release_at ? new Date(c.release_at) : c.release_date ? israelTime(c.release_date) : null; }
-function timeIL(d) { return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: IL }); }
+const tzOf = (c) => (c.local ? undefined : IL); // undefined = the viewer's own time zone
+function timeIL(d, timeZone = IL) { return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone }); }
 function soon(c) { if (!c.coming_soon) return false; const r = releaseAt(c); return !(r && r.getTime() <= Date.now()); }
 function soonText(c) {
   const r = releaseAt(c);
   if (!r) return t("Coming soon to MANFLIX");
-  const date = r.toLocaleDateString(loc(), { day: "numeric", month: "long", year: "numeric", timeZone: IL });
-  const tm = timeIL(r);
+  const date = r.toLocaleDateString(loc(), { day: "numeric", month: "long", year: "numeric", timeZone: tzOf(c) });
+  const tm = c.local ? "00:00" : timeIL(r);
   return tm === "00:00" ? t("Coming {date}", { date }) : t("Coming {date} at {time}", { date, time: tm });
 }
 function relText(c) {
-  const r = releaseAt(c), date = r.toLocaleDateString(loc(), { day: "numeric", month: "long", year: "numeric", timeZone: IL }), tm = timeIL(r);
+  const r = releaseAt(c), date = r.toLocaleDateString(loc(), { day: "numeric", month: "long", year: "numeric", timeZone: tzOf(c) }), tm = c.local ? "00:00" : timeIL(r);
   return tm === "00:00" ? date : `${date} · ${tm}`;
 }
 function cdParts(c) {
@@ -350,6 +356,23 @@ setInterval(tick, 1000);
 // midnight on the viewer's own clock: the device's time zone tells the country's time, so no location is asked for or sent
 const NY = { at: new Date(2027, 0, 1).getTime(), end: new Date(2027, 0, 3).getTime(), final: null };
 NY.before = Date.now() < NY.at;
+// the recap: a signed-in viewer gets the real title (it remembers where they stopped), everyone else just the film
+function recapBar() {
+  return Date.now() >= NY.at ? `<button type="button" class="btn btn-white ny-film" data-recap>${t("▶ Watch our 2026 film")}</button>`
+    : `<small class="ny-soon">${t("🎬 At midnight, our 2026 film opens right here")}</small>`;
+}
+async function playRecap() {
+  if (Date.now() < NY.at) return;
+  $$(".ny-party").forEach((el) => el.remove());
+  const c = state.vp && state.content.find(isRecap);
+  if (c) return play(c.id);
+  play.n = (play.n || 0) + 1; tracker.stop(); stopHero();
+  $("#player-ext").classList.add("hidden"); $("#player-next").classList.add("hidden");
+  $("#player-title").textContent = "2026: THE SHORT VERSION";
+  $("#player").classList.remove("hidden"); document.body.style.overflow = "hidden";
+  await mountSource($("#player-stage"), { type: "video", src: RECAP }, "2026");
+}
+document.addEventListener("click", (e) => { if (e.target.closest("[data-recap]")) { e.stopPropagation(); e.preventDefault(); playRecap(); } }, true);
 const NY_CITIES = [["Auckland", 13], ["Tokyo", 9], ["New Delhi", 5.5], ["Jerusalem", 2], ["London", 0], ["New York", -5], ["Los Angeles", -8]]; // hours from UTC on January 1
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 function nyZone() { // "Israel Time", "Eastern Time", "שעון ישראל"...
@@ -366,11 +389,11 @@ function nyInner() {
   const year = '<div class="ny-year" aria-label="2027"><span>2</span><span>0</span><span>2</span><span>7</span></div>';
   const world = `<div class="ny-world"><h4>${t("🌍 Midnight around the world")}</h4><div class="ny-cities">${nyCities()}</div></div>`;
   const tap = calm.matches ? "" : `<small class="ny-tap">${t("✨ Tap the sky to launch fireworks")}</small>`;
-  if (Date.now() >= NY.at) return `<div class="ny-label">${t("Happy New Year from Man Studio!")}</div>${year}${world}${tap}`;
+  if (Date.now() >= NY.at) return `<div class="ny-label">${t("Happy New Year from Man Studio!")}</div>${year}${recapBar()}${world}${tap}`;
   const u = [t("Days"), t("Hours"), t("Minutes"), t("Seconds")];
   return `<div class="ny-label">${t("The countdown to")}</div>${year}
     <div class="ny-clock">${u.map((x) => `<div><b>00</b><span>${x}</span></div>`).join("<i>:</i>")}</div>
-    ${nyZone() ? `<small class="ny-zone">${esc(t("Until midnight, {zone}", { zone: nyZone() }))}</small>` : ""}${world}${tap}`;
+    ${nyZone() ? `<small class="ny-zone">${esc(t("Until midnight, {zone}", { zone: nyZone() }))}</small>` : ""}${recapBar()}${world}${tap}`;
 }
 function nyTick() {
   const now = Date.now(), s = Math.max(0, Math.ceil((NY.at - now) / 1000));
@@ -413,10 +436,10 @@ function nyTick() {
 function nyParty() {
   const box = document.createElement("div");
   box.className = "ny-party";
-  box.innerHTML = `<canvas></canvas><div><div class="ny-year big"><span>2</span><span>0</span><span>2</span><span class="swap"><em>6</em><em>7</em></span></div><p>${t("🎆 Happy New Year from Man Studio!")}</p></div>`;
+  box.innerHTML = `<canvas></canvas><div><div class="ny-year big"><span>2</span><span>0</span><span>2</span><span class="swap"><em>6</em><em>7</em></span></div><p>${t("🎆 Happy New Year from Man Studio!")}</p><button type="button" class="btn btn-white btn-xl ny-film" data-recap>${t("▶ Watch our 2026 film")}</button></div>`;
   box.onclick = () => box.remove();
   document.body.append(box);
-  setTimeout(() => box.remove(), 16000);
+  setTimeout(() => box.remove(), 24000);
   if (!calm.matches) fireworks($("canvas", box), { every: 420, confetti: true, sound: introSound() && !!navigator.userActivation?.hasBeenActive });
 }
 // rockets, bursts, twinkling stars; stops by itself when the canvas leaves the page and rests while it is off screen
@@ -1017,7 +1040,7 @@ function renderHot(rows) {
   const when = (c) => releaseAt(c)?.getTime() ?? Infinity;
   const up = state.content.filter(soon).sort((a, b) => (when(a) === when(b) ? 0 : when(a) - when(b)));
   const fresh = state.content.filter(isNew);
-  const day = (c, o) => releaseAt(c).toLocaleDateString(loc(), { timeZone: IL, ...o });
+  const day = (c, o) => releaseAt(c).toLocaleDateString(loc(), { timeZone: tzOf(c), ...o });
   rows.innerHTML = `<section class="hot"><h2>${t("⏳ Coming Soon")}</h2>${up.map((c) => `<article class="hot-item">
       <div class="hot-date">${releaseAt(c) ? `<small>${esc(day(c, { month: "short" }))}</small><b>${esc(day(c, { day: "numeric" }))}</b><small>${esc(day(c, { year: "numeric" }))}</small>` : `<b class="q">?</b><small>${t("Soon")}</small>`}</div>
       <div class="hot-media" data-info="${c.id}">${thumbHTML(c)}</div>
