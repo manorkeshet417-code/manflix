@@ -613,3 +613,16 @@ body.guest .search, body.guest #admin-btn, body.guest #profile, body.guest .nav-
 .panel fieldset, .panel label, .grid2 > * { min-width: 0; }
 .panel label > input:not([type=checkbox]), .panel label > select, .panel label > textarea { width: 100%; min-width: 0; }
 @media (max-width: 640px) { .panel { padding: 18px 14px; } .grid2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- new year 2027 ---------- */
+.ny { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 22px; margin: 0 4vw 26px; padding: 14px 22px; border-radius: 10px; border: 1px solid rgba(255,200,70,.5); background: linear-gradient(120deg, #3a0508, #17090a 45%, #3a2705); box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+.landing-hero .ny { margin: 34px 0 0; }
+.ny-year { font-family: "Bebas Neue", sans-serif; font-size: 52px; line-height: 1; letter-spacing: 2px; color: #ffd257; text-shadow: 0 0 22px rgba(255,190,60,.55); }
+.ny strong { font-size: 20px; }
+.ny .cd-label { letter-spacing: 1px; font-size: 16px; }
+.ny.final .cd-boxes div:last-child { transform: scale(1.18); border-color: #ffd257; }
+.ny-party { position: fixed; inset: 0; z-index: 500; background: rgba(0,0,0,.82); display: grid; place-items: center; text-align: center; cursor: pointer; }
+.ny-party canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ny-party div { position: relative; padding: 20px; }
+.ny-party b { font-family: "Bebas Neue", sans-serif; font-size: clamp(120px, 28vw, 320px); line-height: .95; color: #ffd257; text-shadow: 0 0 60px rgba(255,190,60,.6); }
+.ny-party p { font-size: clamp(20px, 3.4vw, 36px); font-weight: 700; }

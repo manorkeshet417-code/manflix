@@ -204,6 +204,8 @@
     "Uploading trailer... {p}%": "מעלה טריילר... {p}%",
 
     // ---------- spin-offs, clips, new & hot ----------
+    "🎆 Countdown to": "🎆 הספירה לאחור ל-",
+    "🎆 Happy New Year from Man Studio!": "🎆 שנה אזרחית טובה מ-Man Studio!",
     "Play {name}": "הפעלת {name}",
     "New & Hot": "חדש וחם",
     "🎞 Trailers & teasers (optional)": "🎞 טריילרים וטיזרים (לא חובה)",

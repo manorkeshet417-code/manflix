@@ -345,6 +345,65 @@ function tick() {
   tick.last = ids;
 }
 setInterval(tick, 1000);
+
+/* ---------------- new year 2027 (Israel time); disappears by itself after January 2 ---------------- */
+const NY = { at: Date.parse("2027-01-01T00:00:00+02:00"), end: Date.parse("2027-01-03T00:00:00+02:00") };
+NY.before = Date.now() < NY.at;
+function nyInner() {
+  if (Date.now() >= NY.at) return `<b class="ny-year">2027</b><strong>${t("🎆 Happy New Year from Man Studio!")}</strong>`;
+  const u = [t("Days"), t("Hours"), t("Minutes"), t("Seconds")];
+  return `<span class="cd-label">${t("🎆 Countdown to")}</span><b class="ny-year">2027</b><div class="cd-boxes">${u.map((x) => `<div><b>00</b><span>${x}</span></div>`).join("")}</div>`;
+}
+function nyTick() {
+  const now = Date.now(), s = Math.max(0, Math.ceil((NY.at - now) / 1000));
+  const v = [Math.floor(s / 86400), Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60];
+  $$(".ny").forEach((el) => {
+    if (now >= NY.end) { el.classList.add("hidden"); return; }
+    const key = (now >= NY.at) + (window.I18N?.lang || "");
+    if (el.dataset.key !== key) { el.dataset.key = key; el.innerHTML = nyInner(); }
+    $$(".cd-boxes b", el).forEach((b, i) => { const x = String(v[i]).padStart(2, "0"); if (b.textContent !== x) b.textContent = x; });
+    el.classList.toggle("final", now < NY.at && s <= 10);
+  });
+  // only for someone who was here before midnight; never on top of a video that is playing
+  if (NY.before && now >= NY.at) {
+    NY.before = false;
+    if (now - NY.at < 60000) $("#player").classList.contains("hidden") ? nyParty() : toast(t("🎆 Happy New Year from Man Studio!"));
+  }
+}
+function nyParty() {
+  const box = document.createElement("div");
+  box.className = "ny-party";
+  box.innerHTML = `<canvas></canvas><div><b>2027</b><p>${t("🎆 Happy New Year from Man Studio!")}</p></div>`;
+  box.onclick = () => box.remove();
+  document.body.append(box);
+  setTimeout(() => box.remove(), 12000);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = $("canvas", box), g = cv.getContext("2d");
+  cv.width = innerWidth; cv.height = innerHeight;
+  let sparks = [], next = 0;
+  function frame(now) {
+    if (!box.isConnected) return;
+    if (now > next) {
+      next = now + 550;
+      const x = cv.width * (0.12 + Math.random() * 0.76), y = cv.height * (0.12 + Math.random() * 0.4), hue = Math.random() * 360;
+      for (let i = 0; i < 70; i++) {
+        const a = Math.random() * 6.283, sp = 1 + Math.random() * 5;
+        sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, hue: hue + Math.random() * 40 });
+      }
+    }
+    g.globalCompositeOperation = "destination-out"; g.fillStyle = "rgba(0,0,0,.16)"; g.fillRect(0, 0, cv.width, cv.height);
+    g.globalCompositeOperation = "lighter";
+    sparks = sparks.filter((p) => p.life > 0);
+    sparks.forEach((p) => {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.vx *= 0.985; p.life -= 0.013;
+      g.fillStyle = `hsla(${p.hue},100%,62%,${Math.max(0, p.life)})`; g.fillRect(p.x, p.y, 3, 3);
+    });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+setInterval(nyTick, 250);
+nyTick();
 function refreshViews() {
   if ($("#browse").classList.contains("hidden")) return;
   if (titleOpen()) { if (!$("#tp-trailer iframe, #tp-trailer video")) route(); }
@@ -823,6 +882,7 @@ function renderBrowse() {
     return;
   }
 
+  if (state.tab === "home" && Date.now() < NY.end) { rows.insertAdjacentHTML("beforeend", '<section class="ny"></section>'); nyTick(); }
   const lives = list.filter(liveNow);
   if (lives.length) addRow(rows, t("🔴 Live Now"), lives);
   const cont = state.tab === "home" ? continueList(list) : [];
