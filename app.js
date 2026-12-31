@@ -54,8 +54,17 @@ function thumbHTML(c) {
 }
 function liveNow(c) { return c.kind === "live" && c.is_live && !c.coming_soon; }
 function fmtDate(d) { return d ? new Date(d + "T00:00:00").toLocaleDateString(loc(), { day: "numeric", month: "long", year: "numeric" }) : ""; }
-function hasTrailer(c) { return !!(c.trailer_url || c.trailer_path); }
-function trailerName(c) { return c.trailer_kind === "teaser" ? t("Teaser") : t("Trailer"); }
+// every title can have up to 2 trailers and 3 teasers: [{ kind, url } or { kind, path }]
+const CLIP_MAX = { trailer: 2, teaser: 3 };
+function clips(c) { return Array.isArray(c.trailers) ? c.trailers : []; }
+function hasTrailer(c) { return clips(c).length > 0; }
+const clipKind = (k) => (k === "teaser" ? t("Teaser") : t("Trailer"));
+function trailerName(c) { return clipKind(clips(c)[0]?.kind); }
+function clipName(c, i = 0) {
+  const k = clips(c)[i], same = clips(c).filter((x) => x.kind === k?.kind);
+  return clipKind(k?.kind) + (same.length > 1 ? ` ${same.indexOf(k) + 1}` : "");
+}
+function clipPoster(c, i) { const yt = clips(c)[i]?.url && ytInfo(clips(c)[i].url); return yt ? ytThumb(yt.id) : posterOf(c); }
 function trailerBtn(c) { return hasTrailer(c) ? `<button class="btn btn-trailer" data-trailer="${c.id}">▶ ${trailerName(c)}</button>` : ""; }
 function primaryBtn(c) {
   if (state.guest) return `<button class="btn btn-red" data-go="signup">${soon(c) ? t("Sign up free") : t("Sign up free to watch")}</button>`;
@@ -70,6 +79,49 @@ function primaryBtn(c) {
   if (resumable(c)) return `<button class="btn btn-white" data-play="${c.id}">▶ ${t("Resume")}</button>`;
   return `<button class="btn btn-white" data-play="${c.id}">▶ ${liveNow(c) ? t("Watch Live") : t("Play")}</button>`;
 }
+
+/* ---------------- spin-offs: titles that share a universe ---------------- */
+function originOf(c) { return c.spinoff_of ? state.content.find((x) => x.id === c.spinoff_of) || null : null; }
+function spinoffsOf(c) { return state.content.filter((x) => x.spinoff_of === c.id); }
+function universeRoot(c) { const seen = new Set(); while (originOf(c) && !seen.has(c.id)) { seen.add(c.id); c = originOf(c); } return c; }
+// the original first, then every spin-off (and spin-offs of spin-offs)
+function universe(c) {
+  const all = [universeRoot(c)];
+  for (let i = 0; i < all.length; i++) spinoffsOf(all[i]).forEach((x) => { if (!all.includes(x)) all.push(x); });
+  return all;
+}
+
+/* ---------------- match, new, top 10 ---------------- */
+function isNew(c) { const d = Math.max(new Date(c.created_at || 0), c.release_at ? new Date(c.release_at) : 0); return !soon(c) && Date.now() - d < 14 * 864e5; }
+function top10() { const l = state.content.filter((c) => !soon(c)).sort((a, b) => b.views - a.views).slice(0, 10); return l.length >= 3 ? l : []; }
+// how well a title fits what this profile liked, saved and watched; null until there is something to go by
+function matchPct(c) {
+  if (!state.vp) return null;
+  const cat = {}, kind = {}; let any = false;
+  const add = (id, w) => {
+    let x = byId(id); if (x && x.kind === "episode") x = seriesOf(x);
+    if (!x) return;
+    any = true; cat[x.category] = (cat[x.category] || 0) + w; kind[x.kind] = (kind[x.kind] || 0) + w;
+  };
+  state.likes.forEach((id) => add(id, 3)); state.myList.forEach((id) => add(id, 2)); state.progress.forEach((_, id) => add(id, 1));
+  if (!any) return null;
+  const share = (m, k) => (m[k] || 0) / Math.max(...Object.values(m));
+  return Math.round(60 + 26 * share(cat, c.category) + 12 * share(kind, c.kind));
+}
+function matchHTML(c) {
+  const p = matchPct(c);
+  return (p ? `<span class="match">${t("{p}% Match", { p })}</span>` : "") + (isNew(c) ? `<span class="new-tag">${t("New")}</span>` : "");
+}
+function rankHTML(c) { const i = top10().findIndex((x) => x.id === c.id); return i < 0 ? "" : `<div class="rank"><i>TOP<b>10</b></i>${t("#{n} on MANFLIX", { n: i + 1 })}</div>`; }
+function surprise() {
+  const all = state.content.filter((c) => !soon(c) && c.kind !== "live" && (c.kind === "series" ? currentEp(c) : playable(c)) && c.id !== surprise.last);
+  const fresh = all.filter((c) => !prog(c)), pool = fresh.length ? fresh : all;
+  if (!pool.length) return toast(t("Nothing to pick from yet"));
+  const c = pool[Math.floor(Math.random() * pool.length)];
+  surprise.last = c.id;
+  play(c.id); toast(t("🎲 We picked {title} for you", { title: c.title }));
+}
+function castOf(c) { return (c.cast_names || "").split(",").map((s) => s.trim()).filter(Boolean); }
 
 /* ---------------- series & episodes ---------------- */
 // state.content holds what the site lists; episodes live in state.eps and are reached through their series
@@ -335,6 +387,7 @@ const tracker = {
   stop() {
     if (this.c) this.flush();
     clearInterval(this.timer); this.timer = null;
+    clearInterval(this.skip); this.skip = null; $("#player-skip").classList.add("hidden");
     try { this.yt && this.yt.destroy && this.yt.destroy(); } catch {}
     this.yt = this.video = this.c = null;
   },
@@ -367,6 +420,15 @@ const tracker = {
       this.video.addEventListener("ended", () => this.ended());
     }
     this.timer = setInterval(() => this.flush(), 5000);
+    if (c.intro_end) this.skip = setInterval(() => {
+      const r = this.read();
+      $("#player-skip").classList.toggle("hidden", !(r && r[0] >= c.intro_start && r[0] < c.intro_end - 1));
+    }, 400);
+  },
+  skipIntro() {
+    if (!this.c) return;
+    if (this.video) this.video.currentTime = this.c.intro_end; else this.yt?.seekTo?.(this.c.intro_end, true);
+    $("#player-skip").classList.add("hidden");
   },
 };
 function waitFor(fn, ms = 8000) {
@@ -565,10 +627,10 @@ function openPreview(card) {
         <button class="round hc-more" data-info="${c.id}" title="${t("ⓘ More Info")}">⌄</button>
       </div>
       <div class="hc-title">${esc(c.title)}</div>
-      <div class="meta">${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? `<span class="hc-date">${esc(soonText(c))}</span>` : `<span class="match">${t("New")}</span>`}
+      <div class="meta">${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? `<span class="hc-date">${esc(soonText(c))}</span>` : `${matchHTML(c)}`}
         ${c.age_rating ? `<span class="age">${esc(c.age_rating)}</span>` : ""}${lenText(c) ? `<span>${esc(lenText(c))}</span>` : ""}<span class="hd">HD</span></div>
       ${resumable(c) ? `<div class="hc-prog"><div class="card-progress"><i style="width:${pct(c)}%"></i></div><span>${esc(leftLabel(c))}</span></div>` : ""}
-      <div class="hc-tags">${esc(kindName(c.kind))} • ${esc(catName(c.category))}</div>
+      <div class="hc-tags">${originOf(c) ? `🔀 ${esc(t("Spin-off of {title}", { title: originOf(c).title }))} • ` : ""}${esc(kindName(c.kind))} • ${esc(catName(c.category))}</div>
     </div>`;
   hc.classList.remove("hidden", "in"); void hc.offsetWidth; hc.classList.add("in");
   clearTimeout(hcMediaTimer);
@@ -718,10 +780,10 @@ function subscribeRealtime() {
 function filtered() {
   let list = state.content;
   if (state.tab === "mylist") list = list.filter((c) => state.myList.has(c.id));
-  else if (state.tab !== "home") list = list.filter((c) => c.kind === state.tab);
+  else if (state.tab !== "home" && state.tab !== "new") list = list.filter((c) => c.kind === state.tab);
   if (state.query) {
     const q = state.query.toLowerCase();
-    list = list.filter((c) => [c.title, c.description, c.category, ...epsOf(c).map((e) => e.title)].some((v) => (v || "").toLowerCase().includes(q)));
+    list = list.filter((c) => [c.title, c.description, c.category, c.cast_names, originOf(c)?.title, ...epsOf(c).map((e) => e.title)].some((v) => (v || "").toLowerCase().includes(q)));
   }
   return list;
 }
@@ -738,6 +800,9 @@ function renderBrowse() {
   const list = filtered();
   const rows = $("#rows");
   rows.innerHTML = "";
+  const hot = state.tab === "new" && !state.query;
+  $("#browse").classList.toggle("on-hot", hot);
+  if (hot) { renderHero(null); return renderHot(rows); }
 
   // hero
   const live = list.find(liveNow);
@@ -764,12 +829,17 @@ function renderBrowse() {
   if (cont.length) addRow(rows, t("Continue Watching for {name}", { name: state.vp?.name || "" }), cont, false, false, true);
   const upcoming = list.filter(soon).sort((a, b) => (a.release_date || "9999").localeCompare(b.release_date || "9999"));
   if (upcoming.length) addRow(rows, t("⏳ Coming Soon to MANFLIX"), upcoming);
+  if (state.tab === "home") {
+    const b = becauseWatched();
+    if (b) addRow(rows, t("Because you watched {title}", { title: b.title }), b.items);
+    state.content.filter((c) => !originOf(c) && spinoffsOf(c).length).forEach((c) => addRow(rows, t("🔀 The {title} Universe", { title: c.title }), universe(c)));
+  }
   const trailers = list.filter(hasTrailer).sort((a, b) => (soon(b) - soon(a)) || (b.created_at || "").localeCompare(a.created_at || ""));
   if (trailers.length && state.tab === "home") addRow(rows, t("🎞 Trailers & Teasers"), trailers, false, true);
   const avail = list.filter((c) => !soon(c));
   if (state.tab === "home") {
-    const top = [...avail].sort((a, b) => b.views - a.views).slice(0, 10);
-    if (top.length >= 3) addRow(rows, t("Top 10 on MANFLIX Today"), top, true);
+    const top = top10();
+    if (top.length) addRow(rows, t("Top 10 on MANFLIX Today"), top, true);
     const loved = avail.filter((c) => c.likes > 0).sort((a, b) => b.likes - a.likes).slice(0, 20);
     if (loved.length >= 2) addRow(rows, t("👍 Most Loved on MANFLIX"), loved);
     addRow(rows, t("New on MANFLIX"), avail.slice(0, 20));
@@ -789,6 +859,32 @@ function renderBrowse() {
   if (state.tab !== "home" && !rows.children.length) addRow(rows, kindName(state.tab), avail);
 }
 
+function becauseWatched() {
+  const seen = [...state.progress.values()].sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
+  for (const p of seen) {
+    let x = byId(p.content_id); if (x && x.kind === "episode") x = seriesOf(x);
+    if (!x) continue;
+    const uni = universe(x), items = state.content.filter((c) => c.id !== x.id && !soon(c) && (uni.includes(c) || c.category === x.category))
+      .sort((a, b) => uni.includes(b) - uni.includes(a) || b.views - a.views).slice(0, 15);
+    if (items.length >= 2) return { title: x.title, items };
+  }
+  return null;
+}
+// the "New & Hot" tab: what is coming, with dates, then what just came out
+function renderHot(rows) {
+  const when = (c) => releaseAt(c)?.getTime() ?? Infinity;
+  const up = state.content.filter(soon).sort((a, b) => (when(a) === when(b) ? 0 : when(a) - when(b)));
+  const fresh = state.content.filter(isNew);
+  const day = (c, o) => releaseAt(c).toLocaleDateString(loc(), { timeZone: IL, ...o });
+  rows.innerHTML = `<section class="hot"><h2>${t("⏳ Coming Soon")}</h2>${up.map((c) => `<article class="hot-item">
+      <div class="hot-date">${releaseAt(c) ? `<small>${esc(day(c, { month: "short" }))}</small><b>${esc(day(c, { day: "numeric" }))}</b><small>${esc(day(c, { year: "numeric" }))}</small>` : `<b class="q">?</b><small>${t("Soon")}</small>`}</div>
+      <div class="hot-media" data-info="${c.id}">${thumbHTML(c)}</div>
+      <div class="hot-body"><h3 data-info="${c.id}">${esc(c.title)}</h3><div class="soon-date">${esc(soonText(c))}</div><p>${esc(c.description)}</p>
+        <div class="hero-actions">${primaryBtn(c)}${trailerBtn(c)}</div></div></article>`).join("") || `<p class="hint">${t("Nothing on the way right now.")}</p>`}</section>`;
+  if (fresh.length) addRow(rows, t("🆕 Just Arrived"), fresh);
+  const top = top10(); if (top.length) addRow(rows, t("Top 10 on MANFLIX Today"), top, true);
+}
+
 function renderHero(c) {
   const h = $("#hero");
   state.hero = c || null;
@@ -806,12 +902,13 @@ function renderHero(c) {
   h.style.backgroundImage = posterOf(c) ? `url("${cssUrl(posterOf(c))}")` : "radial-gradient(ellipse at 70% 30%, rgba(229,9,20,.45), transparent 60%), #000";
   const content = `<div class="hero-content">
     <div class="hero-badge"><b>M</b> ${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : esc(kindName(c.kind)).toUpperCase()}</div>
-    <h1>${esc(c.title)}</h1>${soon(c) ? `<div class="soon-date">${esc(soonText(c))}</div>${countdownHTML(c)}` : ""}
+    <h1>${esc(c.title)}</h1>${rankHTML(c)}${soon(c) ? `<div class="soon-date">${esc(soonText(c))}</div>${countdownHTML(c)}` : ""}
     <p>${esc(c.description)}</p>
     <div class="hero-actions">
       ${primaryBtn(c)}
       ${trailerBtn(c)}
       <button class="btn btn-gray" data-info="${c.id}">${t("ⓘ More Info")}</button>
+      ${state.tab === "home" ? `<button class="round" data-surprise title="${t("Surprise me")}" aria-label="${t("Surprise me")}">🎲</button>` : ""}
     </div></div>`;
   const old = $(".hero-content", h);
   if (old && $(".hero-media", h)) old.outerHTML = content; else { h.innerHTML = content; startHero(c); }
@@ -835,7 +932,7 @@ function addRow(parent, title, items, top10 = false, trailers = false, resume = 
     card.className = "card";
     if (trailers) card.dataset.trailer = c.id; else if (resume) card.dataset.play = c.id; else card.dataset.info = c.id;
     card.innerHTML = trailers
-      ? `${thumbHTML(c)}<span class="card-logo">M</span><span class="card-play">▶</span><span class="badge-trailer">${esc(trailerName(c).toUpperCase())}</span>
+      ? `${thumbHTML(c)}<span class="card-logo">M</span><span class="card-play">▶</span><span class="badge-trailer">${esc(trailerName(c).toUpperCase())}${clips(c).length > 1 ? ` +${clips(c).length - 1}` : ""}</span>
          <div class="card-info"><b>${esc(c.title)}</b><small>${esc(trailerName(c))}${soon(c) ? " · " + esc(soonText(c)) : ""}</small></div>`
       : top10
       ? `<div class="num">${i + 1}</div><div class="poster">${thumbHTML(c)}</div>`
@@ -890,7 +987,8 @@ function closeTitlePage() {
 }
 function related(c) {
   const score = (x) => (x.category === c.category ? 2 : 0) + (x.kind === c.kind ? 1 : 0);
-  return state.content.filter((x) => x.id !== c.id)
+  const uni = universe(c); // those have their own section
+  return state.content.filter((x) => !uni.includes(x))
     .sort((x, y) => score(y) - score(x) || (y.views || 0) - (x.views || 0)).slice(0, 12);
 }
 function renderTitlePage(c, fresh = false) {
@@ -901,7 +999,7 @@ function renderTitlePage(c, fresh = false) {
   $("#browse").classList.add("on-title");
   page.classList.remove("hidden");
   document.title = `${c.title} – MANFLIX`;
-  const inList = state.myList.has(c.id), poster = posterOf(c), more = related(c);
+  const inList = state.myList.has(c.id), poster = posterOf(c), more = related(c), from = originOf(c), uni = universe(c).filter((x) => x.id !== c.id), cl = clips(c), cast = castOf(c);
   const bg = poster ? `background-image:url('${cssUrl(poster)}')` : "";
   const facts = [
     [t("Type"), kindName(c.kind)], [t("Category"), catName(c.category)],
@@ -909,7 +1007,7 @@ function renderTitlePage(c, fresh = false) {
     c.kind === "series" ? [t("Seasons"), new Set(epsOf(c).map((e) => e.season)).size] : c.duration && [t("Duration"), c.duration],
     c.kind === "series" && [t("Episodes"), epsOf(c).length],
     soon(c) && [t("Release"), releaseAt(c) ? relText(c) : t("Coming soon")],
-    hasTrailer(c) && [t("Trailer"), trailerName(c)],
+    from && [t("Spin-off of"), from.title],
     [t("Produced by"), "Man Studio"], !soon(c) && [t("Views"), (c.views || 0).toLocaleString(loc())],
     !soon(c) && [t("Likes"), (c.likes || 0).toLocaleString(loc())],
   ].filter(Boolean);
@@ -920,12 +1018,15 @@ function renderTitlePage(c, fresh = false) {
         <button class="tp-back" data-tp-back>${state.guest ? t("← MANFLIX home") : t("← Back to browsing")}</button>
         <div class="tp-kind"><span class="tp-m">M</span>${esc(kindName(c.kind).toUpperCase())}</div>
         <h1>${esc(c.title)}</h1>
-        <div class="meta">${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : '<span class="match">' + t("New") + "</span>"}
+        ${from ? `<button type="button" class="spin-link" data-info="${from.id}">🔀 ${esc(t("Spin-off of {title}", { title: from.title }))}</button>` : ""}
+        ${rankHTML(c)}
+        <div class="meta">${liveNow(c) ? '<span class="badge-live" style="position:static">LIVE</span>' : soon(c) ? '<span class="badge-soon static">COMING SOON</span>' : matchHTML(c)}
           ${c.year ? `<span>${esc(c.year)}</span>` : ""}${c.age_rating ? `<span class="age">${esc(c.age_rating)}</span>` : ""}
           ${lenText(c) ? `<span>${esc(lenText(c))}</span>` : ""}<span class="hd">HD</span></div>
         ${soon(c) ? `<div class="soon-date">⏳ ${esc(soonText(c))}</div>${countdownHTML(c)}` : ""}
         ${resumable(c) ? `<div class="tp-prog"><div class="card-progress"><i style="width:${pct(c)}%"></i></div><span>${esc(leftLabel(c))}</span></div>` : ""}
         <p class="tp-desc">${esc(c.description) || t("No description.")}</p>
+        ${cast.length ? `<p class="tp-cast"><span>${t("Cast & creators:")}</span> ${cast.map((n) => state.guest ? `<bdi>${esc(n)}</bdi>` : `<button type="button" data-person="${esc(n)}">${esc(n)}</button>`).join(", ")}</p>` : ""}
         <div class="hero-actions">
           ${primaryBtn(c)}
           ${resumable(c) ? `<button class="btn btn-gray" data-restart="${c.id}">${t("↺ Start over")}</button>` : ""}
@@ -938,9 +1039,11 @@ function renderTitlePage(c, fresh = false) {
       ${poster ? `<div class="tp-poster" style="${bg}"></div>` : ""}
     </section>
     ${c.kind === "series" ? episodesHTML(c) : ""}
-    ${hasTrailer(c) ? `<section class="tp-section"><h3>🎞 ${esc(trailerName(c))}</h3>
-      <div class="tp-trailer" id="tp-trailer"><button class="tp-cover" data-inline="${c.id}" style="${bg}" aria-label="${t("Play")} ${esc(trailerName(c))}"><span>▶</span><b>${t("Play")} ${esc(trailerName(c))}</b></button></div>
-      <a class="tp-ext hidden" id="tp-ext" target="_blank" rel="noopener">${t("▶ Not loading? Open on YouTube")}</a></section>` : ""}
+    ${cl.length ? `<section class="tp-section"><h3>${cl.length > 1 ? t("🎞 Trailers & Teasers") : "🎞 " + esc(clipName(c))}</h3>
+      <div class="tp-trailer" id="tp-trailer"><button class="tp-cover" data-inline="${c.id}" style="${bg}" aria-label="${esc(t("Play {name}", { name: clipName(c) }))}"><span>▶</span><b>${esc(t("Play {name}", { name: clipName(c) }))}</b></button></div>
+      <a class="tp-ext hidden" id="tp-ext" target="_blank" rel="noopener">${t("▶ Not loading? Open on YouTube")}</a>
+      ${cl.length > 1 ? `<div class="clip-list">${cl.map((k, i) => { const p = clipPoster(c, i); return `<button type="button" class="clip ${i ? "" : "on"}" data-inline="${c.id}" data-clip="${i}"><span class="clip-img" style="${p ? `background-image:url('${cssUrl(p)}')` : ""}"><i>▶</i></span><b>${esc(clipName(c, i))}</b></button>`; }).join("")}</div>` : ""}</section>` : ""}
+    ${uni.length ? `<section class="tp-section" id="tp-uni"><h3>${t("🔀 The {title} Universe", { title: esc(universeRoot(c).title) })}</h3><div class="tp-grid">${uni.map((x) => `<div class="card" data-info="${x.id}">${cardInner(x)}<span class="badge-uni">${originOf(x) ? t("SPIN-OFF") : t("THE ORIGINAL")}</span></div>`).join("")}</div></section>` : ""}
     <section class="tp-section"><h3>${t("About {title}", { title: esc(c.title) })}</h3>
       <dl class="tp-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></section>
     ${more.length ? `<section class="tp-section"><h3>${t("More Like This")}</h3><div class="tp-grid">${more.map((x) => `<div class="card" data-info="${x.id}">${cardInner(x)}</div>`).join("")}</div></section>` : ""}`;
@@ -950,17 +1053,22 @@ function stopInline(root) {
   const st = $("#tp-trailer", root);
   if (st && st._hls) { st._hls.destroy(); st._hls = null; }
 }
-async function playInline(id) {
+async function playInline(id, i = 0) {
   const c = byId(id), stage = $("#tp-trailer");
-  if (!c || !stage) return;
+  if (!c || !stage || !clips(c)[i]) return;
+  const my = (playInline.n = (playInline.n || 0) + 1);
+  stopInline(document);
+  $$(".clip").forEach((b) => b.classList.toggle("on", +b.dataset.clip === i));
+  if (stage.getBoundingClientRect().top < 60) stage.scrollIntoView({ block: "center", behavior: "smooth" });
   stage.innerHTML = `<p class="player-msg">${t("Loading...")}</p>`;
   let src = null;
-  try { src = await sourceOf(c, true); } catch { src = null; }
+  try { src = await sourceOf(c, { i }); } catch { src = null; }
+  if (my !== playInline.n || !stage.isConnected) return; // another clip was picked while loading
   if (!src) { stage.innerHTML = `<p class="player-msg">${t("Couldn't load the video.")}</p>`; return; }
   const ext = $("#tp-ext");
   ext.classList.toggle("hidden", !src.yt);
   if (src.yt) ext.href = `https://www.youtube.com/watch?v=${src.yt}`;
-  await mountSource(stage, src, `${c.title} – ${trailerName(c)}`);
+  await mountSource(stage, src, `${c.title} – ${clipName(c, i)}`);
 }
 async function shareTitle(id) {
   const c = byId(id);
@@ -1045,7 +1153,7 @@ async function play(id, trailer = false, fromStart = false) {
   stage.innerHTML = `<p class="player-msg">${t("Loading...")}</p>`;
   $("#player-ext").classList.add("hidden");
   const show_ = c.kind === "episode" ? seriesOf(c) : null, next = c.kind === "episode" ? nextAfter(c) : null;
-  $("#player-title").textContent = trailer ? `${c.title} – ${trailerName(c)}` : show_ ? `${show_.title} · ${epCode(c)} · ${c.title}` : c.title;
+  $("#player-title").textContent = trailer ? `${c.title} – ${clipName(c, trailer.i || 0)}` : show_ ? `${show_.title} · ${epCode(c)} · ${c.title}` : c.title;
   $("#player-next").classList.toggle("hidden", !next);
   $("#player-next").dataset.nextPlay = next ? next.id : "";
   $("#player").classList.remove("hidden");
@@ -1078,7 +1186,8 @@ async function play(id, trailer = false, fromStart = false) {
   }
 }
 async function sourceOf(c, trailer) {
-  const path = trailer ? c.trailer_path : c.video_path, link = trailer ? c.trailer_url : c.video_url;
+  const k = trailer ? clips(c)[trailer.i || 0] || {} : null;
+  const path = k ? k.path : c.video_path, link = k ? k.url : c.video_url;
   if (path) {
     const { data, error } = await sb.storage.from("videos").createSignedUrl(path, 60 * 60 * 6);
     if (error) throw error;
@@ -1118,6 +1227,7 @@ function loadScript(src) {
   });
 }
 $("#player-back").onclick = closePlayer;
+$("#player-skip").onclick = () => tracker.skipIntro();
 
 /* ---------------- admin ---------------- */
 async function renderAdmin() {
@@ -1137,6 +1247,7 @@ async function renderAdmin() {
   const f = $("#content-form"), keep = f.series_id.value;
   f.series_id.innerHTML = list.filter((c) => c.kind === "series").map((c) => `<option value="${c.id}">${esc(c.title)}</option>`).join("");
   if (keep && byId(keep)) f.series_id.value = keep;
+  fillSpinoffs(f.id.value, f.spinoff_of.value);
   $("#admin-list").innerHTML = list.length ? list.map((c) => adminItem(c) + epsOf(c).map(adminItem).join("")).join("") : `<p class="hint">${t("No content uploaded yet.")}</p>`;
 }
 function statLine(c) {
@@ -1153,11 +1264,12 @@ function adminItem(c) {
     <div class="admin-item ${ep ? "is-ep" : ""}">
       <div class="thumb" style="${posterOf(c) ? `background-image:url('${cssUrl(posterOf(c))}')` : ""}">${posterOf(c) ? "" : "🎞"}</div>
       <div><h4>${ep ? esc(epCode(c)) + " · " : ""}${esc(c.title)} ${liveNow(c) ? '<span class="badge-live" style="position:static;display:inline-flex">LIVE</span>' : ""}</h4>
-        <p>${esc(kindName(c.kind))} · ${esc(catName(c.category))} · ${t("{n} views", { n: c.views })} ${c.featured ? t("· ⭐ Banner") : ""} ${soon(c) ? `· ⏳ COMING SOON${c.release_date ? " (" + esc(fmtDate(c.release_date)) + ")" : ""}` : ""} ${video} ${hasTrailer(c) ? "· 🎞 " + esc(trailerName(c)) : ""}</p>${statLine(c)}</div>
+        <p>${esc(kindName(c.kind))} · ${esc(catName(c.category))} · ${t("{n} views", { n: c.views })} ${c.featured ? t("· ⭐ Banner") : ""} ${soon(c) ? `· ⏳ COMING SOON${c.release_date ? " (" + esc(fmtDate(c.release_date)) + ")" : ""}` : ""} ${video} ${hasTrailer(c) ? "· 🎞 " + clips(c).map((_, i) => esc(clipName(c, i))).join(", ") : ""} ${originOf(c) ? "· 🔀 " + esc(t("Spin-off of {title}", { title: originOf(c).title })) : ""}</p>${statLine(c)}</div>
       <div class="acts">
         ${c.kind === "live" ? `<button data-act="live" data-id="${c.id}" class="${c.is_live ? "on" : ""}">${c.is_live ? t("⏹ End stream") : t("🔴 Go live")}</button>` : ""}
         ${c.kind === "series" ? `<button data-act="addep" data-id="${c.id}" class="on">${t("＋ Episode")}</button>` : ""}
         <button data-act="soon" data-id="${c.id}" class="${soon(c) ? "on" : ""}">${soon(c) ? t("🚀 Release now") : "⏳ COMING SOON"}</button>
+        ${ep ? "" : `<button data-act="addspin" data-id="${c.id}">${t("＋ Spin-off")}</button>`}
         ${ep ? "" : `<button data-act="feat" data-id="${c.id}">${c.featured ? t("Unfeature") : t("⭐ Feature")}</button>`}
         <button data-act="edit" data-id="${c.id}">${t("✏ Edit")}</button>
         <button data-act="del" data-id="${c.id}" class="del">${t("🗑 Delete")}</button>
@@ -1171,12 +1283,13 @@ $("#admin-list").addEventListener("click", async (e) => {
   if (!c) return;
   if (b.dataset.act === "edit") return fillForm(c);
   if (b.dataset.act === "addep") return newEpisode(c);
+  if (b.dataset.act === "addspin") return newSpinoff(c);
   if (b.dataset.act === "del") {
     const gone = [c, ...epsOf(c)];
     if (!(await ask(gone.length > 1 ? t('Permanently delete "{title}" and all its episodes ({n})?', { title: c.title, n: gone.length - 1 }) : t('Permanently delete "{title}"?', { title: c.title })))) return;
     const { error } = await sb.from("content").delete().eq("id", c.id);
     if (error) return toast(t("Delete failed"), true);
-    const files = gone.flatMap((x) => [x.video_path, x.trailer_path]).filter(Boolean);
+    const files = gone.flatMap((x) => [x.video_path, ...clips(x).map((k) => k.path)]).filter(Boolean);
     if (files.length) sb.storage.from("videos").remove(files);
     const posters = gone.map((x) => posterPath(x.thumbnail_url)).filter(Boolean);
     if (posters.length) sb.storage.from("posters").remove(posters);
@@ -1202,7 +1315,7 @@ function syncKind() {
   const f = $("#content-form"), k = f.kind.value, edit = !!f.id.value;
   const vis = (sel, on) => $$(sel, f).forEach((el) => el.classList.toggle("hidden", !on));
   vis(".ep-only", k === "episode"); vis(".not-ep", k !== "episode");
-  vis(".series-only", k === "series"); vis(".not-series", k !== "series"); vis(".live-only", k === "live");
+  vis(".series-only", k === "series"); vis(".not-series", k !== "series"); vis(".live-only", k === "live"); vis(".not-live-series", k !== "live" && k !== "series");
   // a series (or an episode) can't turn into another type, so its episodes and files never get lost
   const fixed = edit && (fillForm.kind === "series" || fillForm.kind === "episode");
   [...f.kind.options].forEach((o) => (o.disabled = fixed ? o.value !== fillForm.kind : edit && (o.value === "series" || o.value === "episode")));
@@ -1222,6 +1335,68 @@ function newEpisode(series) {
   f.scrollIntoView({ behavior: "smooth" });
   f.title.focus({ preventScroll: true });
 }
+// a title can't be a spin-off of itself or of its own spin-offs
+function fillSpinoffs(selfId, value) {
+  const f = $("#content-form"), self = selfId && byId(selfId), below = self ? [self] : [];
+  for (let i = 0; i < below.length; i++) spinoffsOf(below[i]).forEach((x) => { if (!below.includes(x)) below.push(x); });
+  f.spinoff_of.innerHTML = `<option value="">${esc(t("Not a spin-off"))}</option>` + state.content.filter((x) => !below.includes(x)).map((x) => `<option value="${x.id}">${esc(x.title)} (${esc(kindName(x.kind))})</option>`).join("");
+  f.spinoff_of.value = value || "";
+  if (f.spinoff_of.selectedIndex < 0) f.spinoff_of.value = "";
+}
+function newSpinoff(c) {
+  const f = $("#content-form");
+  resetForm();
+  f.spinoff_of.value = c.id; f.category.value = c.category || "";
+  f.scrollIntoView({ behavior: "smooth" });
+  f.title.focus({ preventScroll: true });
+}
+// "1:05" or "65" -> seconds; null when empty, NaN when it can't be read
+function parseClock(s) {
+  s = s.trim(); if (!s) return null;
+  if (!/^\d+(:[0-5]?\d){0,2}$/.test(s)) return NaN;
+  return s.split(":").reduce((n, x) => n * 60 + +x, 0);
+}
+
+// trailers & teasers in the form: one row each
+let formClips = [];
+function setClips(list) { formClips = list.map((k) => ({ ...k })); renderClips(); }
+function renderClips() {
+  ["trailer", "teaser"].forEach((kind) => {
+    const mine = formClips.filter((k) => k.kind === kind);
+    $(`#clips-${kind}`).innerHTML = mine.map((k, i) => `<div class="clip-row" data-i="${formClips.indexOf(k)}">
+      <b>${esc(clipKind(kind))} ${i + 1}</b>
+      <input type="url" value="${esc(k.url || "")}" placeholder="${esc(t("Paste a YouTube / Vimeo / mp4 link"))}" aria-label="${esc(clipKind(kind))} ${i + 1}" />
+      <span class="file-pick clip-pick" tabindex="0"><input type="file" accept="video/*" /><span class="fp-btn">${esc(t("Choose file"))}</span><span class="fp-name">${esc(clipFile(k))}</span></span>
+      <button type="button" class="clip-del" title="${esc(t("Remove"))}" aria-label="${esc(t("Remove"))}">✕</button></div>`).join("");
+    const add = $(`#add-${kind}`);
+    add.classList.toggle("hidden", mine.length >= CLIP_MAX[kind]);
+    add.textContent = `${kind === "trailer" ? t("＋ Add trailer") : t("＋ Add teaser")} (${mine.length}/${CLIP_MAX[kind]})`;
+  });
+}
+function clipFile(k) { return k.file ? k.file.name : k.path ? t("📁 Uploaded file") : t("No file chosen"); }
+$("#clip-form").addEventListener("click", (e) => {
+  const add = e.target.closest("[data-add-clip]"), del = e.target.closest(".clip-del"), pick = e.target.closest(".clip-pick");
+  if (add) {
+    formClips.push({ kind: add.dataset.addClip }); renderClips();
+    $(`#clips-${add.dataset.addClip} .clip-row:last-child input`).focus();
+  } else if (del) { formClips.splice(+del.closest(".clip-row").dataset.i, 1); renderClips(); }
+  else if (pick && e.target.type !== "file") $("input", pick).click();
+});
+$("#clip-form").addEventListener("keydown", (e) => { const p = e.target.closest(".clip-pick"); if (p && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); $("input", p).click(); } });
+// a clip is a link or a file: choosing one clears the other
+$("#clip-form").addEventListener("input", (e) => {
+  const row = e.target.closest(".clip-row"); if (!row || e.target.type === "file") return;
+  const k = formClips[+row.dataset.i];
+  k.url = e.target.value.trim(); k.file = k.path = undefined;
+  $(".fp-name", row).textContent = clipFile(k);
+});
+$("#clip-form").addEventListener("change", (e) => {
+  const row = e.target.closest(".clip-row"); if (!row || e.target.type !== "file" || !e.target.files[0]) return;
+  const k = formClips[+row.dataset.i];
+  k.file = e.target.files[0]; k.url = k.path = undefined;
+  $("input[type=url]", row).value = ""; $(".fp-name", row).textContent = clipFile(k);
+});
+
 $("#content-form").kind.addEventListener("change", () => { syncKind(); suggestEpisode(); });
 $("#content-form").series_id.addEventListener("change", suggestEpisode);
 $("#content-form").season.addEventListener("input", suggestEpisode);
@@ -1229,11 +1404,11 @@ $("#content-form").season.addEventListener("input", suggestEpisode);
 function fillForm(c) {
   const f = $("#content-form");
   f.reset();
-  ["id", "title", "description", "kind", "category", "year", "duration", "age_rating", "thumbnail_url", "video_url", "release_date", "trailer_url"].forEach((k) => (f[k].value = c[k] ?? ""));
-  f.trailer_kind.value = c.trailer_kind || "trailer";
+  ["id", "title", "description", "kind", "category", "year", "duration", "age_rating", "thumbnail_url", "video_url", "release_date", "cast_names"].forEach((k) => (f[k].value = c[k] ?? ""));
+  fillSpinoffs(c.id, c.spinoff_of);
+  f.intro_start.value = c.intro_end ? fmtClock(c.intro_start) : ""; f.intro_end.value = c.intro_end ? fmtClock(c.intro_end) : "";
   f.release_time.value = c.release_at && timeIL(new Date(c.release_at)) !== "00:00" ? timeIL(new Date(c.release_at)) : "";
-  fillForm.trailerPath = c.trailer_path || null; fillForm.removeTrailer = false;
-  renderTrailerCurrent();
+  setClips(clips(c));
   f.featured.checked = c.featured; f.is_live.checked = c.is_live; f.coming_soon.checked = c.coming_soon;
   $("#release-wrap").classList.toggle("hidden", !c.coming_soon);
   $("#form-title").textContent = t("Edit: {title}", { title: c.title });
@@ -1248,7 +1423,7 @@ function fillForm(c) {
 function resetForm() {
   const f = $("#content-form");
   f.reset(); f.id.value = ""; $("#release-wrap").classList.add("hidden"); $("#yt-preview").classList.add("hidden");
-  fillForm.trailerPath = null; fillForm.removeTrailer = false; renderTrailerCurrent();
+  setClips([]); fillSpinoffs();
   $("#form-title").textContent = t("Upload new content");
   $("#cancel-edit").classList.add("hidden");
   syncKind();
@@ -1257,17 +1432,6 @@ function resetForm() {
   $(".form-error", f).textContent = "";
 }
 $("#cancel-edit").onclick = resetForm;
-function renderTrailerCurrent() {
-  const box = $("#trailer-current");
-  const show = fillForm.trailerPath && !fillForm.removeTrailer;
-  box.classList.toggle("hidden", !show);
-  box.innerHTML = show ? `<span>📁 ${esc(t("A trailer file is uploaded"))}</span><button type="button" id="trailer-remove">${esc(t("Remove trailer"))}</button>` : "";
-}
-$("#trailer-current").addEventListener("click", (e) => {
-  if (!e.target.closest("#trailer-remove")) return;
-  fillForm.removeTrailer = true; $("#content-form").trailer_url.value = ""; renderTrailerCurrent();
-});
-
 // YouTube auto-import: paste a link -> title, poster, kind filled in
 function bestYtThumb(id) {
   return new Promise((res) => {
@@ -1326,9 +1490,14 @@ $("#content-form").addEventListener("submit", async (e) => {
   err.textContent = "";
   const title = f.title.value.trim();
   if (!title) return (err.textContent = t("Title is required"));
-  const videoFile = f.video_file.files[0], thumbFile = f.thumb_file.files[0], trailerFile = f.trailer_file.files[0];
-  if (trailerFile && trailerFile.size > 50 * 1024 * 1024) return (err.textContent = t("The trailer file is over 50MB. Upload a smaller file or use a link."));
-  if (f.trailer_url.value.trim() && !parseSource(f.trailer_url.value.trim())) return (err.textContent = t("That trailer link isn't valid"));
+  const videoFile = f.video_file.files[0], thumbFile = f.thumb_file.files[0];
+  const isEpisode = f.kind.value === "episode";
+  const wanted = isEpisode ? [] : ["trailer", "teaser"].flatMap((kind) => formClips.filter((k) => k.kind === kind && (k.file || k.url || k.path)));
+  if (wanted.some((k) => k.file && k.file.size > 50 * 1024 * 1024)) return (err.textContent = t("The trailer file is over 50MB. Upload a smaller file or use a link."));
+  if (wanted.some((k) => k.url && !(/^https?:\/\//i.test(k.url) && parseSource(k.url)))) return (err.textContent = t("That trailer link isn't valid"));
+  const noIntro = f.kind.value === "series" || f.kind.value === "live";
+  const is = noIntro ? null : parseClock(f.intro_start.value), ie = noIntro ? null : parseClock(f.intro_end.value);
+  if (Number.isNaN(is) || Number.isNaN(ie) || (ie === null && is !== null) || (ie !== null && (ie <= (is || 0) || ie > 36000))) return (err.textContent = t("The intro times must look like 0:10 and 0:45, and the end must come after the start"));
   if (videoFile && videoFile.size > 50 * 1024 * 1024) return (err.textContent = t("The video file is over 50MB. Upload a smaller file or use a link."));
   if (f.video_url.value && !parseSource(f.video_url.value)) return (err.textContent = t("That video link isn't valid"));
   if (f.thumbnail_url.value.trim() && !/^https?:\/\/\S+$/i.test(f.thumbnail_url.value.trim())) return (err.textContent = t("That image link isn't valid"));
@@ -1352,16 +1521,14 @@ $("#content-form").addEventListener("submit", async (e) => {
     coming_soon: f.coming_soon.checked, release_date: f.coming_soon.checked && rd ? rd : null,
     release_at: f.coming_soon.checked && rd ? israelTime(rd, rt || "00:00").toISOString() : null,
     video_path: editing?.video_path ?? null,
-    trailer_kind: f.trailer_kind.value === "teaser" ? "teaser" : "trailer",
-    trailer_url: f.trailer_url.value.trim() || null,
-    trailer_path: fillForm.removeTrailer ? null : editing?.trailer_path ?? null,
+    cast_names: f.cast_names.value.split(",").map((s) => s.trim()).filter(Boolean).join(", "),
+    spinoff_of: f.spinoff_of.value || null, intro_start: ie === null ? null : is || 0, intro_end: ie,
   };
   Object.assign(row, isEp
-    ? { series_id: parent.id, season: sn, episode: en, category: parent.category, featured: false, trailer_url: null, trailer_path: null }
+    ? { series_id: parent.id, season: sn, episode: en, category: parent.category, featured: false, spinoff_of: null }
     : { series_id: null, season: null, episode: null });
   if (isSeries) row.video_url = row.video_path = null;
   if (row.video_url && !videoFile) row.video_path = null;
-  if (row.trailer_url && !trailerFile) row.trailer_path = null;
 
   btn.disabled = true;
   try {
@@ -1377,18 +1544,25 @@ $("#content-form").addEventListener("submit", async (e) => {
       await uploadWithProgress("videos", p, videoFile, (r) => { bar.style.width = `${Math.round(r * 100)}%`; lbl.textContent = t("Uploading video... {p}%", { p: Math.round(r * 100) }); });
       row.video_path = p; row.video_url = null;
     }
-    if (trailerFile && !isEp) {
-      const p = `${state.user.id}/${safeName(trailerFile.name)}`;
-      prog.classList.remove("hidden");
-      await uploadWithProgress("videos", p, trailerFile, (r) => { bar.style.width = `${Math.round(r * 100)}%`; lbl.textContent = t("Uploading trailer... {p}%", { p: Math.round(r * 100) }); });
-      row.trailer_path = p; row.trailer_url = null;
+    row.trailers = [];
+    for (const k of wanted) {
+      if (k.file) {
+        const p = `${state.user.id}/${safeName(k.file.name)}`;
+        prog.classList.remove("hidden");
+        await uploadWithProgress("videos", p, k.file, (r) => { bar.style.width = `${Math.round(r * 100)}%`; lbl.textContent = t("Uploading trailer... {p}%", { p: Math.round(r * 100) }); });
+        k.path = p; k.file = undefined; // saving again after an error won't upload it twice
+      }
+      row.trailers.push(k.path ? { kind: k.kind, path: k.path } : { kind: k.kind, url: k.url });
     }
-    if (editing && editing.video_path && editing.video_path !== row.video_path) sb.storage.from("videos").remove([editing.video_path]);
-    if (editing && editing.trailer_path && editing.trailer_path !== row.trailer_path) sb.storage.from("videos").remove([editing.trailer_path]);
     const { error } = editing
       ? await sb.from("content").update(row).eq("id", editing.id)
       : await sb.from("content").insert({ ...row, created_by: state.user.id });
     if (error) throw error;
+    if (editing) { // files that are no longer used
+      const keep = [row.video_path, ...row.trailers.map((k) => k.path)];
+      const old = [editing.video_path, ...clips(editing).map((k) => k.path)].filter((p) => p && !keep.includes(p));
+      if (old.length) sb.storage.from("videos").remove(old);
+    }
     toast(editing ? t("Changes saved ✓") : t("Published on MANFLIX ✓"));
     resetForm();
     await loadContent(); renderAdmin();
@@ -1444,7 +1618,7 @@ function openLegal(which) {
 
 /* ---------------- file pickers & confirm dialog ---------------- */
 function syncFileNames() {
-  $$(".file-pick").forEach((w) => {
+  $$(".file-pick:not(.clip-pick)").forEach((w) => {
     const inp = $("input", w), name = $(".fp-name", w);
     const file = inp.files && inp.files[0];
     name.textContent = file ? file.name : t("No file chosen");
@@ -1471,8 +1645,9 @@ function ask(title) {
 /* ---------------- language switch ---------------- */
 document.addEventListener("manflix:lang", () => {
   syncFileNames();
-  renderTrailerCurrent();
+  renderClips();
   const f = $("#content-form");
+  fillSpinoffs(f.id.value, f.spinoff_of.value);
   if (f.id.value) { $("#form-title").textContent = t("Edit: {title}", { title: fillForm.title || "" }); $("button[type=submit]", f).textContent = t("Save changes"); }
   else { $("#form-title").textContent = t("Upload new content"); $("button[type=submit]", f).textContent = t("Publish"); }
   $$(".form-error").forEach((e) => (e.textContent = ""));
@@ -1487,6 +1662,7 @@ document.addEventListener("manflix:lang", () => {
 });
 syncFileNames();
 syncKind();
+setClips([]); fillSpinoffs();
 
 /* ---------------- global events ---------------- */
 document.addEventListener("click", (e) => {
@@ -1519,7 +1695,13 @@ document.addEventListener("click", (e) => {
   const open = e.target.closest("[data-open]");
   if (open) { e.preventDefault(); openLegal(open.dataset.open); return; }
   const tr = e.target.closest("[data-trailer]");
-  if (tr) { play(tr.dataset.trailer, true); return; }
+  if (tr) { play(tr.dataset.trailer, { i: +(tr.dataset.clip || 0) }); return; }
+  if (e.target.closest("[data-surprise]")) { surprise(); return; }
+  const who = e.target.closest("[data-person]");
+  if (who) { // everything with this person
+    history.pushState("", "", location.pathname + location.search); goTitle.scroll = 0; closeTitlePage();
+    $(".search").classList.add("open"); $("#search-input").value = state.query = who.dataset.person; renderBrowse(); return;
+  }
   const rs = e.target.closest("[data-restart]");
   if (rs) { play(rs.dataset.restart, false, true); return; }
   const pl = e.target.closest("[data-play]");
@@ -1530,7 +1712,7 @@ document.addEventListener("click", (e) => {
   if (info) { closePreview(); goTitle(info.dataset.info); return; }
   if (e.target.closest("[data-tp-back]")) { leaveTitlePage(); return; }
   const inl = e.target.closest("[data-inline]");
-  if (inl) { playInline(inl.dataset.inline); return; }
+  if (inl) { playInline(inl.dataset.inline, +(inl.dataset.clip || 0)); return; }
   const sh = e.target.closest("[data-share]");
   if (sh) { shareTitle(sh.dataset.share); return; }
   if (e.target.closest("[data-close]") || e.target.classList.contains("modal")) { e.target.closest(".modal").classList.add("hidden"); return; }
