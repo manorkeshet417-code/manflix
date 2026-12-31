@@ -615,14 +615,47 @@ body.guest .search, body.guest #admin-btn, body.guest #profile, body.guest .nav-
 @media (max-width: 640px) { .panel { padding: 18px 14px; } .grid2 { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- new year 2027 ---------- */
-.ny { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 22px; margin: 0 4vw 26px; padding: 14px 22px; border-radius: 10px; border: 1px solid rgba(255,200,70,.5); background: linear-gradient(120deg, #3a0508, #17090a 45%, #3a2705); box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+.ny { position: relative; isolation: isolate; overflow: hidden; margin: 0 4vw 34px; border-radius: 16px; border: 1px solid rgba(255,205,90,.45); cursor: pointer; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(ellipse at 50% 118%, rgba(229,9,20,.6), transparent 58%), radial-gradient(ellipse at 50% 0, rgba(255,190,70,.14), transparent 55%), linear-gradient(#070512, #150818 60%, #2a070d); box-shadow: 0 18px 60px rgba(0,0,0,.6), 0 0 44px rgba(255,180,50,.14); }
+.ny > canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.ny-in { padding: 34px 20px 24px; display: grid; justify-items: center; text-align: center; }
 .landing-hero .ny { margin: 34px 0 0; }
-.ny-year { font-family: "Bebas Neue", sans-serif; font-size: 52px; line-height: 1; letter-spacing: 2px; color: #ffd257; text-shadow: 0 0 22px rgba(255,190,60,.55); }
-.ny strong { font-size: 20px; }
-.ny .cd-label { letter-spacing: 1px; font-size: 16px; }
-.ny.final .cd-boxes div:last-child { transform: scale(1.18); border-color: #ffd257; }
-.ny-party { position: fixed; inset: 0; z-index: 500; background: rgba(0,0,0,.82); display: grid; place-items: center; text-align: center; cursor: pointer; }
-.ny-party canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ny-party div { position: relative; padding: 20px; }
-.ny-party b { font-family: "Bebas Neue", sans-serif; font-size: clamp(120px, 28vw, 320px); line-height: .95; color: #ffd257; text-shadow: 0 0 60px rgba(255,190,60,.6); }
-.ny-party p { font-size: clamp(20px, 3.4vw, 36px); font-weight: 700; }
+.ny-label { font-size: clamp(15px, 1.7vw, 21px); font-weight: 700; color: #ffe9b8; text-shadow: 0 2px 10px #000; }
+.ny-year { direction: ltr; display: flex; justify-content: center; font-family: "Bebas Neue", sans-serif; font-size: clamp(104px, 15vw, 190px); line-height: .92; letter-spacing: 3px; margin: 6px 0 10px; filter: drop-shadow(0 0 26px rgba(255,180,50,.45)); }
+.ny-year > span { background: linear-gradient(105deg, #ffb52e 20%, #ffe9a8 38%, #fff 50%, #ffe9a8 62%, #ffb52e 80%) 0 0/260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: ny-shine 5s linear infinite; }
+.ny-year > span:nth-child(2) { animation-delay: -.25s; } .ny-year > span:nth-child(3) { animation-delay: -.5s; } .ny-year > span:nth-child(4) { animation-delay: -.75s; }
+@keyframes ny-shine { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+.ny-clock { display: flex; align-items: flex-start; justify-content: center; gap: clamp(5px, 1vw, 14px); }
+.ny-clock div { width: clamp(62px, 9vw, 108px); padding: 10px 4px 9px; border-radius: 12px; background: linear-gradient(rgba(255,255,255,.13), rgba(255,255,255,.04) 49%, rgba(0,0,0,.35) 50%, rgba(0,0,0,.2)); border: 1px solid rgba(255,255,255,.18); backdrop-filter: blur(5px); overflow: hidden; }
+.ny-clock b { display: block; font-family: "Bebas Neue", sans-serif; font-size: clamp(42px, 6vw, 74px); line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
+.ny-clock span { font-size: 13px; color: #e2cfa4; }
+.ny-clock i { font-style: normal; font-family: "Bebas Neue", sans-serif; font-size: clamp(34px, 5vw, 60px); line-height: 1.35; color: #ffd257; }
+.ny-clock b.drop { animation: ny-drop .32s ease-out; }
+@keyframes ny-drop { from { transform: translateY(-45%); opacity: 0; } to { transform: none; opacity: 1; } }
+.ny-zone { display: block; margin-top: 12px; color: #e8d4a4; font-size: 14px; text-shadow: 0 1px 6px #000; }
+.ny-world { margin-top: 24px; width: 100%; max-width: 900px; }
+.ny-world h4 { font-size: 15px; font-weight: 700; margin-bottom: 10px; color: #fff; text-shadow: 0 1px 6px #000; }
+.ny-cities { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ny-city { display: grid; min-width: 100px; padding: 7px 12px; border-radius: 9px; background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.14); }
+.ny-city small { color: #cfc6d6; font-size: 13px; }
+.ny-city b { font-size: 17px; color: #fff; font-variant-numeric: tabular-nums; }
+.ny-city.in { background: rgba(255,190,60,.2); border-color: rgba(255,205,90,.6); }
+.ny-city.in b { color: #ffd257; }
+.ny-city.mine { outline: 2px solid var(--red); }
+.ny-tap { margin-top: 16px; color: #d6c8dc; font-size: 13px; }
+@media (max-width: 520px) { .ny-city { min-width: 0; width: calc(33.3% - 6px); padding: 7px 4px; } .ny-in { padding: 26px 12px 20px; } .ny-clock div { width: 66px; } }
+.ny-party { position: fixed; inset: 0; z-index: 500; background: radial-gradient(ellipse at 50% 115%, rgba(120,8,18,.95), transparent 60%), rgba(5,3,14,.94); display: grid; place-items: center; text-align: center; cursor: pointer; animation: ny-in .35s ease-out; }
+@keyframes ny-in { from { opacity: 0; } }
+.ny-party > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ny-party > div { position: relative; padding: 20px; }
+.ny-year.big { font-size: clamp(150px, 33vw, 440px); margin: 0; }
+.ny-year .swap { display: grid; background: none; animation: none; overflow: hidden; }
+.ny-year .swap em { grid-area: 1/1; font-style: normal; background: linear-gradient(105deg, #ffb52e, #fff1c4 50%, #ffb52e); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ny-year .swap em:first-child { animation: ny-out .7s .5s ease-in both; }
+.ny-year .swap em:last-child { animation: ny-up .8s 1s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes ny-out { to { transform: translateY(-110%); opacity: 0; } }
+@keyframes ny-up { from { transform: translateY(110%); opacity: 0; } to { transform: none; opacity: 1; } }
+.ny-party p { font-size: clamp(20px, 3.4vw, 40px); font-weight: 700; color: #fff; text-shadow: 0 2px 16px #000; animation: ny-in .8s 1.5s both; }
+.ny-num { display: block; font-family: "Bebas Neue", sans-serif; font-size: min(72vh, 82vw); line-height: .9; color: #ffd257; text-shadow: 0 0 90px rgba(255,180,50,.6); animation: ny-num 1s ease-out both; }
+@keyframes ny-num { 0% { transform: scale(1.7); opacity: 0; } 22% { transform: none; opacity: 1; } 75% { opacity: 1; } 100% { transform: scale(.82); opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .ny *, .ny-party, .ny-party * { animation: none !important; } .ny-year .swap em:first-child { display: none; } }

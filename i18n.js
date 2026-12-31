@@ -204,7 +204,12 @@
     "Uploading trailer... {p}%": "מעלה טריילר... {p}%",
 
     // ---------- spin-offs, clips, new & hot ----------
-    "🎆 Countdown to": "🎆 הספירה לאחור ל-",
+    "The countdown to": "הספירה לאחור לשנת",
+    "Happy New Year from Man Studio!": "שנה אזרחית טובה מ-Man Studio!",
+    "Until midnight, {zone}": "עד חצות, {zone}",
+    "🌍 Midnight around the world": "🌍 חצות ברחבי העולם",
+    "✨ Tap the sky to launch fireworks": "✨ לחצו על השמיים כדי לשגר זיקוקים",
+    "Auckland": "אוקלנד", "Tokyo": "טוקיו", "New Delhi": "ניו דלהי", "Jerusalem": "ירושלים", "London": "לונדון", "New York": "ניו יורק", "Los Angeles": "לוס אנג'לס",
     "🎆 Happy New Year from Man Studio!": "🎆 שנה אזרחית טובה מ-Man Studio!",
     "Play {name}": "הפעלת {name}",
     "New & Hot": "חדש וחם",

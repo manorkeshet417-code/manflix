@@ -346,63 +346,145 @@ function tick() {
 }
 setInterval(tick, 1000);
 
-/* ---------------- new year 2027 (Israel time); disappears by itself after January 2 ---------------- */
-const NY = { at: Date.parse("2027-01-01T00:00:00+02:00"), end: Date.parse("2027-01-03T00:00:00+02:00") };
+/* ---------------- new year 2027; disappears by itself after January 2 ---------------- */
+// midnight on the viewer's own clock: the device's time zone tells the country's time, so no location is asked for or sent
+const NY = { at: new Date(2027, 0, 1).getTime(), end: new Date(2027, 0, 3).getTime(), final: null };
 NY.before = Date.now() < NY.at;
+const NY_CITIES = [["Auckland", 13], ["Tokyo", 9], ["New Delhi", 5.5], ["Jerusalem", 2], ["London", 0], ["New York", -5], ["Los Angeles", -8]]; // hours from UTC on January 1
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+function nyZone() { // "Israel Time", "Eastern Time", "שעון ישראל"...
+  try { return new Intl.DateTimeFormat(loc(), { timeZoneName: "longGeneric" }).formatToParts(new Date(NY.at)).find((p) => p.type === "timeZoneName").value; } catch { return ""; }
+}
+function nyCities() {
+  const mine = -new Date(NY.at).getTimezoneOffset() / 60;
+  return NY_CITIES.map(([name, h]) => {
+    const m = Math.ceil((Date.UTC(2027, 0, 1) - h * 36e5 - Date.now()) / 6e4);
+    return `<span class="ny-city ${m <= 0 ? "in" : ""} ${h === mine ? "mine" : ""}"><small>${esc(t(name))}</small><b>${m <= 0 ? "🎉 2027" : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`}</b></span>`;
+  }).join("");
+}
 function nyInner() {
-  if (Date.now() >= NY.at) return `<b class="ny-year">2027</b><strong>${t("🎆 Happy New Year from Man Studio!")}</strong>`;
+  const year = '<div class="ny-year" aria-label="2027"><span>2</span><span>0</span><span>2</span><span>7</span></div>';
+  const world = `<div class="ny-world"><h4>${t("🌍 Midnight around the world")}</h4><div class="ny-cities">${nyCities()}</div></div>`;
+  const tap = calm.matches ? "" : `<small class="ny-tap">${t("✨ Tap the sky to launch fireworks")}</small>`;
+  if (Date.now() >= NY.at) return `<div class="ny-label">${t("Happy New Year from Man Studio!")}</div>${year}${world}${tap}`;
   const u = [t("Days"), t("Hours"), t("Minutes"), t("Seconds")];
-  return `<span class="cd-label">${t("🎆 Countdown to")}</span><b class="ny-year">2027</b><div class="cd-boxes">${u.map((x) => `<div><b>00</b><span>${x}</span></div>`).join("")}</div>`;
+  return `<div class="ny-label">${t("The countdown to")}</div>${year}
+    <div class="ny-clock">${u.map((x) => `<div><b>00</b><span>${x}</span></div>`).join("<i>:</i>")}</div>
+    ${nyZone() ? `<small class="ny-zone">${esc(t("Until midnight, {zone}", { zone: nyZone() }))}</small>` : ""}${world}${tap}`;
 }
 function nyTick() {
   const now = Date.now(), s = Math.max(0, Math.ceil((NY.at - now) / 1000));
   const v = [Math.floor(s / 86400), Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60];
   $$(".ny").forEach((el) => {
     if (now >= NY.end) { el.classList.add("hidden"); return; }
+    if (!el.firstChild) {
+      el.innerHTML = '<canvas></canvas><div class="ny-in"></div>';
+      if (!calm.matches) { const show = fireworks($("canvas", el), { every: 2600, small: true }); el.addEventListener("click", (e) => { const r = el.getBoundingClientRect(); show.burst(e.clientX - r.left, e.clientY - r.top); }); }
+    }
     const key = (now >= NY.at) + (window.I18N?.lang || "");
-    if (el.dataset.key !== key) { el.dataset.key = key; el.innerHTML = nyInner(); }
-    $$(".cd-boxes b", el).forEach((b, i) => { const x = String(v[i]).padStart(2, "0"); if (b.textContent !== x) b.textContent = x; });
-    el.classList.toggle("final", now < NY.at && s <= 10);
+    if (el.dataset.key !== key) { el.dataset.key = key; $(".ny-in", el).innerHTML = nyInner(); }
+    $$(".ny-clock b", el).forEach((b, i) => {
+      const x = String(v[i]).padStart(2, "0");
+      if (b.textContent === x) return;
+      b.textContent = x; b.classList.remove("drop"); void b.offsetWidth; b.classList.add("drop");
+    });
+    const min = String(Math.floor(now / 6e4));
+    if (el.dataset.min !== min) { el.dataset.min = min; $(".ny-cities", el).innerHTML = nyCities(); }
   });
-  // only for someone who was here before midnight; never on top of a video that is playing
-  if (NY.before && now >= NY.at) {
+  if (!NY.before) return;
+  // the last ten seconds fill the screen, unless someone is watching a video or typing
+  const busy = !$("#player").classList.contains("hidden") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+  if (now < NY.at && s <= 10 && !busy && NY.final === null) {
+    NY.final = document.createElement("div");
+    NY.final.className = "ny-party ny-final";
+    NY.final.onclick = () => NY.final.remove();
+    document.body.append(NY.final);
+  }
+  if (NY.final?.isConnected && now < NY.at) {
+    if (busy) NY.final.remove();
+    else if (NY.final.dataset.n !== String(s)) { NY.final.dataset.n = s; NY.final.innerHTML = `<div><b class="ny-num">${s}</b></div>`; }
+  }
+  if (now >= NY.at) { // only for someone who was here before midnight
     NY.before = false;
-    if (now - NY.at < 60000) $("#player").classList.contains("hidden") ? nyParty() : toast(t("🎆 Happy New Year from Man Studio!"));
+    NY.final?.remove();
+    if (now - NY.at < 60000) busy ? toast(t("🎆 Happy New Year from Man Studio!")) : nyParty();
   }
 }
 function nyParty() {
   const box = document.createElement("div");
   box.className = "ny-party";
-  box.innerHTML = `<canvas></canvas><div><b>2027</b><p>${t("🎆 Happy New Year from Man Studio!")}</p></div>`;
+  box.innerHTML = `<canvas></canvas><div><div class="ny-year big"><span>2</span><span>0</span><span>2</span><span class="swap"><em>6</em><em>7</em></span></div><p>${t("🎆 Happy New Year from Man Studio!")}</p></div>`;
   box.onclick = () => box.remove();
   document.body.append(box);
-  setTimeout(() => box.remove(), 12000);
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const cv = $("canvas", box), g = cv.getContext("2d");
-  cv.width = innerWidth; cv.height = innerHeight;
-  let sparks = [], next = 0;
-  function frame(now) {
-    if (!box.isConnected) return;
-    if (now > next) {
-      next = now + 550;
-      const x = cv.width * (0.12 + Math.random() * 0.76), y = cv.height * (0.12 + Math.random() * 0.4), hue = Math.random() * 360;
-      for (let i = 0; i < 70; i++) {
-        const a = Math.random() * 6.283, sp = 1 + Math.random() * 5;
-        sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, hue: hue + Math.random() * 40 });
-      }
+  setTimeout(() => box.remove(), 16000);
+  if (!calm.matches) fireworks($("canvas", box), { every: 420, confetti: true, sound: introSound() && !!navigator.userActivation?.hasBeenActive });
+}
+// rockets, bursts, twinkling stars; stops by itself when the canvas leaves the page and rests while it is off screen
+function fireworks(cv, { every, small = false, confetti = false, sound = false }) {
+  const g = cv.getContext("2d"), max = small ? 420 : 1100, colors = [45, 0, 200, 285, 330, 130];
+  let W = 0, H = 0, sparks = [], rockets = [], stars = [], paper = [], next = 0, seen = true, last = 0, ac = null;
+  if (sound) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {}
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function size() {
+    W = cv.width = cv.clientWidth; H = cv.height = cv.clientHeight;
+    stars = Array.from({ length: Math.round(W * H / 5200) }, () => ({ x: rnd(0, W), y: rnd(0, H), r: rnd(0.4, 1.5), p: rnd(0, 6.28) }));
+  }
+  function boom() {
+    if (!ac) return;
+    const n = ac.sampleRate * 0.6, buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const src = ac.createBufferSource(), lp = ac.createBiquadFilter(), v = ac.createGain();
+    src.buffer = buf; lp.type = "lowpass"; lp.frequency.value = rnd(280, 700); v.gain.value = 0.22;
+    src.connect(lp).connect(v).connect(ac.destination); src.start();
+  }
+  function burst(x, y) {
+    if (sparks.length > max) return;
+    const hue = colors[Math.floor(Math.random() * colors.length)], second = Math.random() < 0.4 ? hue + 60 : hue, ring = Math.random() < 0.3, n = small ? 46 : 95, power = small ? 2.6 : 5.2;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 6.283 + rnd(-0.06, 0.06), sp = ring ? power * 0.85 : power * Math.sqrt(Math.random());
+      sparks.push({ x, y, px: x, py: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, fade: rnd(0.009, 0.018), hue: i % 2 ? hue : second });
     }
-    g.globalCompositeOperation = "destination-out"; g.fillStyle = "rgba(0,0,0,.16)"; g.fillRect(0, 0, cv.width, cv.height);
+    boom();
+  }
+  function frame(now) {
+    if (!cv.isConnected) { ac?.close(); return; }
+    requestAnimationFrame(frame);
+    if (!seen || document.hidden || !cv.clientWidth) { last = 0; return; }
+    if (cv.width !== cv.clientWidth || cv.height !== cv.clientHeight) size();
+    const k = last ? Math.min(3, (now - last) / 16.7) : 1; last = now; // same speed on every screen
+    if (now > next && sparks.length < max) { next = now + every * rnd(0.6, 1.4); rockets.push({ x: rnd(W * 0.08, W * 0.92), y: H, vy: -rnd(0.013, 0.018) * H, top: rnd(H * 0.1, H * (small ? 0.4 : 0.5)) }); }
+    g.clearRect(0, 0, W, H);
     g.globalCompositeOperation = "lighter";
+    stars.forEach((s) => { g.fillStyle = `rgba(255,240,205,${0.25 + 0.4 * Math.abs(Math.sin(now / 1100 + s.p))})`; g.fillRect(s.x, s.y, s.r, s.r); });
+    rockets = rockets.filter((r) => {
+      r.y += r.vy * k;
+      const tail = g.createLinearGradient(0, r.y, 0, r.y + 34); tail.addColorStop(0, "rgba(255,225,150,.95)"); tail.addColorStop(1, "rgba(255,150,40,0)");
+      g.fillStyle = tail; g.fillRect(r.x - 1, r.y, 2, 34);
+      if (r.y > r.top) return true;
+      burst(r.x, r.y); return false;
+    });
+    g.lineCap = "round"; g.lineWidth = small ? 1.6 : 2.4;
     sparks = sparks.filter((p) => p.life > 0);
     sparks.forEach((p) => {
-      p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.vx *= 0.985; p.life -= 0.013;
-      g.fillStyle = `hsla(${p.hue},100%,62%,${Math.max(0, p.life)})`; g.fillRect(p.x, p.y, 3, 3);
+      p.px += (p.x - p.px) * 0.28 * k; p.py += (p.y - p.py) * 0.28 * k;
+      p.x += p.vx * k; p.y += p.vy * k; p.vy += 0.035 * k; p.vx *= 0.985; p.vy *= 0.985; p.life -= p.fade * k;
+      const a = Math.max(0, p.life) * (p.life < 0.35 ? rnd(0.3, 1) : 1);
+      g.strokeStyle = `hsla(${p.hue},100%,${58 + 25 * Math.max(0, p.life)}%,${a})`;
+      g.beginPath(); g.moveTo(p.px, p.py); g.lineTo(p.x, p.y); g.stroke();
     });
-    requestAnimationFrame(frame);
+    g.globalCompositeOperation = "source-over";
+    paper.forEach((c) => {
+      c.y += c.v * k; c.a += c.s * k; if (c.y > H + 12) { c.y = -12; c.x = rnd(0, W); }
+      g.save(); g.translate(c.x + Math.sin(c.a) * 14, c.y); g.rotate(c.a); g.scale(1, Math.cos(c.a * 1.7)); g.fillStyle = c.c; g.fillRect(-4, -6, 8, 12); g.restore();
+    });
   }
+  size();
+  if (confetti) paper = Array.from({ length: Math.min(130, W / 6) }, () => ({ x: rnd(0, W), y: rnd(-H, 0), v: rnd(1.4, 3.4), a: rnd(0, 6), s: rnd(-0.07, 0.07), c: `hsl(${colors[Math.floor(Math.random() * colors.length)]},95%,60%)` }));
+  if ("IntersectionObserver" in window) new IntersectionObserver(([en]) => { seen = en.isIntersecting; }).observe(cv);
   requestAnimationFrame(frame);
+  return { burst };
 }
-setInterval(nyTick, 250);
+setInterval(nyTick, 200);
 nyTick();
 function refreshViews() {
   if ($("#browse").classList.contains("hidden")) return;
