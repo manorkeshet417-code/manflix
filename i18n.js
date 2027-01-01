@@ -350,6 +350,8 @@
     "✅ {p}% reached the end": "✅ {p}% הגיעו לסוף",
     "📊 {p}% watched on average": "📊 {p}% נצפו בממוצע",
     "Sign Up Free": "הרשמה חינם",
+    "🔓 Watch without an account": "🔓 לצפייה בלי חשבון",
+    "🔓 No account needed to watch": "🔓 אפשר לצפות בלי חשבון",
     "Sign up free": "הרשמה בחינם",
     "Sign up free to watch": "הרשמה בחינם כדי לצפות",
     "← MANFLIX home": "→ לעמוד הראשי",

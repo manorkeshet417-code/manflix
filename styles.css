@@ -671,3 +671,13 @@ body.guest .search, body.guest #admin-btn, body.guest #profile, body.guest .nav-
 #ny-sky .mine { background: #ffc94d; color: #241000; }
 @keyframes ny-fly { 0% { transform: translateY(0); opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(calc(-100vh - 20px)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #ny-sky span { animation: none; bottom: 24px; } }
+
+/* titles that play without an account */
+.free-titles { margin-top: 34px; }
+.free-titles h3 { font-size: 18px; margin-bottom: 12px; }
+.free-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.free-cards .card { width: min(260px, 100%); color: #fff; text-decoration: none; }
+.free-cards .card .card-info { opacity: 1; text-align: start; }
+.tp-free { color: #46d369; font-weight: 700; margin-bottom: 12px; }
+.free-cards .badge-soon { inset: 8px 8px auto auto; z-index: 2; }
+[dir=rtl] .free-cards .badge-soon { inset: 8px auto auto 8px; }

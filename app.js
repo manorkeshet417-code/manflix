@@ -68,6 +68,7 @@ function clipPoster(c, i) { const yt = clips(c)[i]?.url && ytInfo(clips(c)[i].ur
 function trailerBtn(c) { return hasTrailer(c) ? `<button class="btn btn-trailer" data-trailer="${c.id}">▶ ${trailerName(c)}</button>` : ""; }
 function primaryBtn(c) {
   if (state.guest && isRecap(c) && !soon(c)) return `<button class="btn btn-white" data-recap>${t("▶ Play")}</button>`;
+  if (state.guest && c.free && !soon(c)) return `<button class="btn btn-white" data-play="${c.id}">▶ ${liveNow(c) ? t("Watch Live") : t("Play")}</button>`;
   if (state.guest) return `<button class="btn btn-red" data-go="signup">${soon(c) ? t("Sign up free") : t("Sign up free to watch")}</button>`;
   if (soon(c)) {
     const inList = state.myList.has(c.id);
@@ -246,6 +247,19 @@ function exitGuest() {
   if (titleOpen()) closeTitlePage();
   state.guest = false; setContent([]);
   document.body.classList.remove("guest");
+}
+
+// titles marked free in the database play without an account; the landing page links straight to them
+async function renderFree() {
+  const box = $("#free-titles");
+  if (!renderFree.rows) {
+    const { data, error } = await sb.rpc("public_titles");
+    if (error || !data) return;
+    renderFree.rows = data.filter((c) => c.free);
+  }
+  const list = [...renderFree.rows].sort((a, b) => soon(a) - soon(b));
+  box.classList.toggle("hidden", !list.length);
+  box.innerHTML = `<h3>${t("🔓 Watch without an account")}</h3><div class="free-cards">${list.map((c) => `<a class="card" href="${esc(titleHash(c))}">${cardInner(c)}</a>`).join("")}</div>`;
 }
 
 /* ---------------- banner video ---------------- */
@@ -1174,7 +1188,7 @@ function goTitle(id) {
 function route() {
   if (!state.user) {
     if (!state.guest) { if (routeId()) enterGuest(); return; }
-    if (!findRoute()) { exitGuest(); show("landing"); authView("hero"); return; }
+    if (!findRoute()) { exitGuest(); show("landing"); authView("hero"); renderFree(); return; }
   } else if (!state.vp) return;
   const c = findRoute();
   if (c) { if ($("#browse").classList.contains("hidden")) show("browse"); renderTitlePage(c, true); }
@@ -1234,6 +1248,7 @@ function renderTitlePage(c, fresh = false) {
           ${c.year ? `<span>${esc(c.year)}</span>` : ""}${c.age_rating ? `<span class="age">${esc(c.age_rating)}</span>` : ""}
           ${lenText(c) ? `<span>${esc(lenText(c))}</span>` : ""}<span class="hd">HD</span></div>
         ${soon(c) ? `<div class="soon-date">⏳ ${esc(soonText(c))}</div>${countdownHTML(c)}` : ""}
+        ${state.guest && c.free ? `<p class="tp-free">${t("🔓 No account needed to watch")}</p>` : ""}
         ${resumable(c) ? `<div class="tp-prog"><div class="card-progress"><i style="width:${pct(c)}%"></i></div><span>${esc(leftLabel(c))}</span></div>` : ""}
         <p class="tp-desc">${esc(c.description) || t("No description.")}</p>
         ${cast.length ? `<p class="tp-cast"><span>${t("Cast & creators:")}</span> ${cast.map((n) => state.guest ? `<bdi>${esc(n)}</bdi>` : `<button type="button" data-person="${esc(n)}">${esc(n)}</button>`).join(", ")}</p>` : ""}
@@ -1350,7 +1365,14 @@ function parseSource(url) {
 async function play(id, trailer = false, fromStart = false) {
   closePreview(); cancelNext();
   let c = byId(id);
-  if (!c || (state.guest && !trailer)) return;
+  if (!c) return;
+  if (state.guest && !trailer) {
+    if (!c.free) return;
+    // the page may have been open since before the premiere: ask for the video's address now
+    const { data } = soon(c) ? {} : await sb.rpc("public_titles");
+    const now = data && data.find((x) => x.id === id);
+    if (now) c = Object.assign(c, now);
+  }
   if (!trailer && !soon(c) && c.kind === "series") {
     c = currentEp(c);
     if (!c) return toast(t("The first episodes are on their way."));
@@ -1368,12 +1390,12 @@ async function play(id, trailer = false, fromStart = false) {
   $("#player-next").dataset.nextPlay = next ? next.id : "";
   $("#player").classList.remove("hidden");
   document.body.style.overflow = "hidden";
-  if (!trailer) sb.rpc("add_view", { cid: c.id });
+  if (!trailer && !state.guest) sb.rpc("add_view", { cid: c.id });
 
   let src = null;
   try { src = await sourceOf(c, trailer); } catch { stage.innerHTML = `<p class="player-msg">${t("Couldn't load the video.")}</p>`; return; }
   if (my !== play.n) return; // closed or switched while loading
-  const track = !trailer && c.kind !== "live" && src && src.type !== "hls";
+  const track = !trailer && !state.guest && c.kind !== "live" && src && src.type !== "hls";
   const resumeAt = track && !fromStart && resumable(c) ? Math.floor(prog(c).position) : 0;
   if (src && src.yt && track) {
     const u = new URL(src.src);
@@ -1792,7 +1814,7 @@ $("#admin-back").onclick = () => { show("browse"); renderBrowse(); };
 const LEGAL_EN = {
   terms: `<h2>Terms of Use – MANFLIX</h2><p class="upd">Last updated: December 2026</p>
     <h3>1. General</h3><p>MANFLIX is a streaming service by Man Studio. By signing up and using the site you agree to these terms.</p>
-    <h3>2. Your membership</h3><ul><li>To watch content you need an account with a username, email and password.</li><li>Your membership is personal – don't transfer or share it.</li><li>You are responsible for keeping your password secret.</li></ul>
+    <h3>2. Your membership</h3><ul><li>To watch content you need an account with a username, email and password. Titles marked as free can be watched without one.</li><li>Your membership is personal – don't transfer or share it.</li><li>You are responsible for keeping your password secret.</li></ul>
     <h3>3. Rules of conduct</h3><ul><li>Don't download, copy, record or redistribute content from the site.</li><li>Don't choose an offensive username or impersonate others (including Man Studio).</li><li>Don't try to hack, bypass restrictions or disrupt the site.</li></ul>
     <h3>4. Copyright</h3><p>All content on the site belongs to Man Studio or is shown with permission, and is protected by copyright.</p>
     <h3>5. Ending the service</h3><p>Man Studio may block or delete accounts that break the rules, and may change or stop the service at any time.</p>
@@ -1808,7 +1830,7 @@ const LEGAL_EN = {
 const LEGAL_HE = {
   terms: `<h2>תנאי שימוש – MANFLIX</h2><p class="upd">עודכן לאחרונה: דצמבר 2026</p>
     <h3>1. כללי</h3><p>MANFLIX הוא שירות צפייה של Man Studio. ההרשמה והשימוש באתר מהווים הסכמה לתנאים אלה.</p>
-    <h3>2. המנוי</h3><ul><li>כדי לצפות בתוכן יש ליצור מנוי עם שם משתמש, אימייל וסיסמה.</li><li>המנוי אישי – אין להעביר או לשתף אותו.</li><li>את/ה אחראי/ת לשמירה על סודיות הסיסמה.</li></ul>
+    <h3>2. המנוי</h3><ul><li>כדי לצפות בתוכן יש ליצור מנוי עם שם משתמש, אימייל וסיסמה. תכנים שמסומנים כפתוחים אפשר לראות גם בלי מנוי.</li><li>המנוי אישי – אין להעביר או לשתף אותו.</li><li>את/ה אחראי/ת לשמירה על סודיות הסיסמה.</li></ul>
     <h3>3. כללי התנהגות</h3><ul><li>אסור להוריד, להעתיק, להקליט או להפיץ מחדש תוכן מהאתר.</li><li>אסור לבחור שם משתמש פוגעני או להתחזות לאחרים (כולל ל-Man Studio).</li><li>אסור לנסות לפרוץ, לעקוף הגבלות או לפגוע בפעילות האתר.</li></ul>
     <h3>4. זכויות יוצרים</h3><p>כל התכנים באתר שייכים ל-Man Studio או מוצגים ברשות, ומוגנים בזכויות יוצרים.</p>
     <h3>5. הפסקת שירות</h3><p>Man Studio רשאית לחסום או למחוק מנוי שמפר את הכללים, ולשנות או להפסיק את השירות בכל עת.</p>
@@ -1866,6 +1888,7 @@ document.addEventListener("manflix:lang", () => {
   if (state.user && !$("#admin").classList.contains("hidden")) renderAdmin();
   if ((state.user || state.guest) && titleOpen()) route();
   if (state.user && !$("#who").classList.contains("hidden")) showWho(showWho.manage);
+  if (renderFree.rows) renderFree();
   if (state.vp) renderProfileMenu();
   if (!$("#legal").classList.contains("hidden") && openLegal.which) openLegal(openLegal.which);
   if (f.video_url.value && !$("#yt-preview").classList.contains("hidden")) onVideoUrl();
@@ -1891,7 +1914,7 @@ document.addEventListener("click", (e) => {
   if (go) {
     e.preventDefault();
     // from a shared page: the address stays, so signing in lands back on the same title
-    if (state.guest) { exitGuest(); show("landing"); }
+    if (state.guest) { exitGuest(); show("landing"); renderFree(); }
     authView(go.dataset.go);
     return;
   }
@@ -1958,7 +1981,7 @@ async function onSession(session) {
     if (titleOpen()) closeTitlePage();
     setContent([]);
     if (routeId() && (await enterGuest())) return;
-    show("landing"); authView("hero");
+    show("landing"); authView("hero"); renderFree();
     return;
   }
   exitGuest();
